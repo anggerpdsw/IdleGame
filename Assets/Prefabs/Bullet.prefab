@@ -171,6 +171,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::IdleDefenseSurvival.Player.Projectile
   _speed: 23
   _maxDistance: 25
+  _maxLifetime: 3
   _hitRadius: 0.5
   _bounceRadius: 8
   _spriteRenderer: {fileID: 7004794663148985248}

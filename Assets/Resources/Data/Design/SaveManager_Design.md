@@ -35,14 +35,18 @@
 **Current version (verified `GameConstants.cs`):**
 
 ```csharp
-public const int CURRENT_SAVE_VERSION = 4;
+public const int CURRENT_SAVE_VERSION = 8;
 ```
 
 **Version history:**
 - v1: Initial save structure
-- v2: Added equipment system
-- v3: Added crafting queue
+- v2: Added per-domain save sections
+- v3: Added flat `Items[]` save layout
 - v4: Added pets array
+- v5: Moved `petUnlockedSlots` to top-level account/state data
+- v6: Added card behavior-driven architecture save state
+- v7: Added event system save state
+- v8: Added triggered incident deduplication state
 
 ---
 
@@ -137,112 +141,68 @@ public void SaveAll()
 }
 ```
 
+For synchronous multi-domain operations such as mission claims,
+`TryExecuteAtomicSaveTransaction` suppresses nested `SaveAll` calls, applies the
+mutation, and persists one complete snapshot. The transaction reports separately
+whether the mutation was applied and whether the durable write succeeded. If an
+atomic file replacement fails, the temporary file is cleaned up and the previous save
+is preserved; the manager does not delete the previous save as a fallback. Mission
+claim state and rewards are already in the same `SaveData`, so this does not change
+the schema or require a version bump.
+
 ---
 
 ### 4.2 LoadAll
 
-**Full load:**
+`SaveManager.LoadAll` uses `LoadFromDisk` to parse the JSON and check the integer
+`version` field **before** typed deserialization. Missing/invalid versions and versions
+outside `1..CURRENT_SAVE_VERSION` block loading; they are not treated as corruption or
+as a fresh save. Only after deserialization, legacy inventory checks, migration, and
+domain validation does the manager persist any changes and apply state.
 
-```csharp
-public bool LoadAll()
-{
-    try
-    {
-        // 1. Check file exists
-        string path = GetSavePath();
-        if (!File.Exists(path))
-        {
-            Debug.Log("No save file, creating new");
-            InitializeNewSave();
-            return false;
-        }
+An absent file initializes a new save. A zero-byte or malformed-JSON file follows the
+existing corruption path: it is renamed to `.corrupt` (or deleted if empty) and a fresh
+save is created. This fallback does not apply to a missing/invalid/future version or
+blocked legacy/domain data. A blocked load preserves the original file, keeps saving
+disabled, does not apply save state, and does not fire the successful-load notification.
 
-        // 2. Read file
-        string json = File.ReadAllText(path);
-        
-        // 3. Deserialize
-        SaveData data = JsonConvert.DeserializeObject<SaveData>(json);
-        
-        // 4. Validate version
-        if (data.SaveVersion < CURRENT_SAVE_VERSION)
-        {
-            Debug.Log($"Migrating save from v{data.SaveVersion} to v{CURRENT_SAVE_VERSION}");
-            MigrateSave(data);
-        }
-        
-        // 5. Apply to systems
-        ApplySaveData(data);
-        
-        // 6. Fire event
-        OnLoadCompleted?.Invoke();
-        
-        Debug.Log("Load completed");
-        return true;
-    }
-    catch (Exception ex)
-    {
-        Debug.LogError($"Load failed: {ex.Message}");
-        OnLoadFailed?.Invoke(ex);
-        
-        // Create new save on corruption
-        InitializeNewSave();
-        return false;
-    }
-}
-```
+Before application, `ValidateDomainSaveData` normalizes supported legacy equipment
+references, validates inventory data, then validates equipment references against the
+inventory payload. Old equipment entries serialized as `EquippedItems[].Item` contain a
+full `InventoryItem`; its non-empty `InstanceId` is copied into the current top-level
+reference. The normalized ID must resolve to that exact inventory equipment instance.
+Missing or conflicting IDs and unresolved references block load rather than guessing by
+`ItemId` or discarding an equipped item. Successful version migration or equipment
+normalization is durably persisted before state is applied.
 
 ---
 
 ## 5. Save Version Migration
 
-**Migration flow:**
+**Current implementation (`SaveManager.LoadFromDisk` and `UpgradeSave`):**
 
-```csharp
-void MigrateSave(SaveData data)
-{
-    int fromVersion = data.SaveVersion;
-    int toVersion = CURRENT_SAVE_VERSION;
-    
-    // Apply migrations sequentially
-    for (int v = fromVersion + 1; v <= toVersion; v++)
-    {
-        ApplyMigration(data, v);
-    }
-    
-    // Update version
-    data.SaveVersion = toVersion;
-}
+- The deserializer handles the v4→v5 `petUnlockedSlots` transition: it derives
+  `account.maxPet` from the first legacy pet entry, or uses `PET_START_SLOT` when no
+  usable entry exists.
+- `UpgradeSave` fills missing account, currency, spending, VIP, game-state, wave,
+  reward, card, legacy inventory dictionary, mission, and pet fields with defaults.
+- For versions below v7, it initializes missing event save data and advances the
+  in-memory version to v7.
+- For versions below v8, it initializes missing event data and
+  `triggeredIncidents`, then advances to v8.
+- Finally, supported saves are stamped `CURRENT_SAVE_VERSION` (currently v8). A
+  non-empty legacy `SaveData.inventory` dictionary is blocked before this migration
+  because no lossless conversion to the instance-based `inventoryData` format is
+  established.
+- Equipment's legacy `"Item"` compatibility field is handled by
+  `EquipmentSerializer.NormalizeLegacyReferences`, not by a global `SaveData` schema
+  migration. It copies only the nested item's stable `InstanceId`; it never matches on
+  `ItemId`.
 
-void ApplyMigration(SaveData data, int targetVersion)
-{
-    switch (targetVersion)
-    {
-        case 2:
-            MigrateToV2(data);
-            break;
-        case 3:
-            MigrateToV3(data);
-            break;
-        case 4:
-            MigrateToV4(data);
-            break;
-    }
-}
-```
-
-**Example migration (v3 → v4):**
-
-```csharp
-void MigrateToV4(SaveData data)
-{
-    // v4 added pets array
-    if (data.Pets == null)
-    {
-        data.Pets = new List<PetInstance>();
-        Debug.Log("Migrated to v4: initialized pets array");
-    }
-}
-```
+The migration code does not define separate transformation steps for every historical
+version. Do not infer a v1→v8 sequential migration pipeline from the version range. A
+version bump for a future non-additive schema change must add an explicit, lossless
+migration (and a focused compatibility test) before the new schema is shipped.
 
 ---
 
@@ -481,34 +441,22 @@ void RestoreBackup()
 
 ## 11. Error Handling
 
-**Corruption detection:**
+**Load failure behavior:**
 
-```csharp
-bool ValidateSaveData(SaveData data)
-{
-    // 1. Version in valid range
-    if (data.SaveVersion < 1 || data.SaveVersion > CURRENT_SAVE_VERSION)
-        return false;
-    
-    // 2. Critical fields not null
-    if (data.Account == null)
-        return false;
-    
-    if (data.Inventory == null)
-        return false;
-    
-    // 3. Currency not negative
-    if (data.Gold < 0 || data.Gem < 0)
-        return false;
-    
-    return true;
-}
-```
+- Missing/invalid and future save versions are explicitly blocked before typed
+  deserialization. They are neither renamed as corrupt nor replaced with a fresh save.
+- `SaveLoadBlockedException` (including unsupported legacy inventory/equipment and
+  serializer validation failures) preserves the source file, leaves `IsSaveLoaded`
+  false, disables saving, and skips state application and the load-completed event.
+- Empty or malformed JSON follows the existing corruption fallback (empty file is
+  deleted; malformed JSON is renamed with `.corrupt`) and initializes a fresh save.
+- Inventory and equipment serializers validate the domain payload at the
+  `SaveManager` load boundary before either service applies it. Equipment references
+  must resolve by exact `InstanceId`; unresolved or ambiguous references are blocked,
+  not repaired by generating IDs, matching names, or silently dropping entries.
 
-**Recovery on corruption:**
-1. Try load backup
-2. If backup also corrupt, create new save
-3. Log error for debugging
+There is no automatic backup-restore flow in this load path. Recovery for blocked saves
+requires an explicit user/product decision; do not overwrite or reset them implicitly.
 
 ---
 
@@ -517,15 +465,16 @@ bool ValidateSaveData(SaveData data)
 ```
 [ ] SaveAll writes file correctly
 [ ] LoadAll reads file correctly
-[ ] Migration v1→v4 works
+[ ] Supported v1-v8 defaults and explicit migrations are verified
+[ ] Future/missing save versions are blocked without replacing the file
+[ ] Legacy nested equipment Item.InstanceId normalizes and resolves exactly
+[ ] Missing/conflicting/unresolved legacy equipment references block without data loss
+[ ] Non-empty legacy SaveData.inventory is blocked without replacing the file
 [ ] New save initializes correctly
 [ ] All systems save state
 [ ] All systems load state
 [ ] Save/load round-trip preserves data
-[ ] Backup created on save
-[ ] Restore from backup works
-[ ] Corruption detected
-[ ] Recovery creates new save
+[ ] Malformed/empty JSON follows the documented corruption fallback
 ```
 
 ---

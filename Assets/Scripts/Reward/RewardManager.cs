@@ -14,6 +14,9 @@ namespace IdleDefenseSurvival.Manager
         [SerializeField] private RewardPopup _popupPrefab;
         private RewardPopup _popupInstance;
         private Action _onClaim;
+        private Func<bool> _applyMissionReward;
+        private Action _rollbackMissionReward;
+        private bool _pendingMissionTransaction;
         private readonly List<RewardData> _pendingRewards = new();
         private const string PopupPath = "Reward/PanelReward";
 
@@ -35,7 +38,7 @@ namespace IdleDefenseSurvival.Manager
         {
             if (_popupInstance != null) Destroy(_popupInstance.gameObject);
             _popupInstance = null;
-            _onClaim = null;
+            ClearPendingClaim();
         }
         
         /// <summary>
@@ -43,13 +46,29 @@ namespace IdleDefenseSurvival.Manager
         /// </summary>
         public void Show(List<RewardData> rewards, Action onClaimFinished = null)
         {
-            _onClaim = onClaimFinished;
-            _pendingRewards.Clear();
-            _pendingRewards.AddRange(rewards);
+            if (!SetPendingClaim(rewards, onClaimFinished, null, null)) return;
 
             GetOrCreatePopup();
+            _popupInstance.Show(rewards, ClaimRewards, CompleteClaim);
+        }
 
-            _popupInstance.Show(rewards, ClaimRewards);
+        public void ShowMissionRewards(
+            List<RewardData> rewards,
+            Func<bool> applyMissionReward,
+            Action rollbackMissionReward,
+            Action onClaimFinished)
+        {
+            if (applyMissionReward == null)
+            {
+                Debug.LogError("[RewardManager] Mission reward display requires an apply callback.");
+                return;
+            }
+
+            if (!SetPendingClaim(rewards, onClaimFinished, applyMissionReward, rollbackMissionReward))
+                return;
+
+            GetOrCreatePopup();
+            _popupInstance.Show(rewards, ClaimRewards, CompleteClaim);
         }
 
         private RewardPopup GetOrCreatePopup()
@@ -75,8 +94,6 @@ namespace IdleDefenseSurvival.Manager
         /// </summary>
         public void Show(CardRollResult result, Action onClaimFinished = null)
         {
-            _onClaim = onClaimFinished;
-
             // Convert CardRollResult to RewardData list for the popup
             var rewards = new List<RewardData>();
 
@@ -95,47 +112,225 @@ namespace IdleDefenseSurvival.Manager
                 rewards.Add(reward);
             }
 
+            if (!SetPendingClaim(rewards, onClaimFinished, null, null)) return;
             GetOrCreatePopup();
-
-            _popupInstance.ShowCardRollResult(result, rewards, ClaimRewards);
+            _popupInstance.ShowCardRollResult(result, rewards, ClaimRewards, CompleteClaim);
         }
 
-        private void ClaimRewards()
+        private bool SetPendingClaim(
+            IEnumerable<RewardData> rewards,
+            Action onClaimFinished,
+            Func<bool> applyMissionReward,
+            Action rollbackMissionReward)
         {
-            foreach (RewardData reward in _pendingRewards)
+            if (rewards == null)
             {
-                switch (reward.Type)
-                {
-                    case RewardType.Gold:
-                        EconomyManager.Instance.AddCurrency(CurrencyType.Gold, reward.Amount, "Reward");
-                        break;
-
-                    case RewardType.Gem:
-                        EconomyManager.Instance.AddCurrency(CurrencyType.Gem, reward.Amount, "Reward");
-                        break;
-
-                    case RewardType.Meat:
-                        EconomyManager.Instance.AddCurrency(CurrencyType.Meat, reward.Amount, "Reward");
-                        break;
-
-                    case RewardType.Item:
-                        // InventoryManager.Instance.Add(...)
-                        break;
-
-                    case RewardType.Equipment:
-                        break;
-
-                    case RewardType.Hero:
-                        break;
-                }
+                Debug.LogError("[RewardManager] Cannot show a null reward collection.");
+                ClearPendingClaim();
+                return false;
             }
 
             _pendingRewards.Clear();
-            _popupInstance.PlayHideAnimation(() =>
+            _pendingRewards.AddRange(rewards);
+            _onClaim = onClaimFinished;
+            _applyMissionReward = applyMissionReward;
+            _rollbackMissionReward = rollbackMissionReward;
+            _pendingMissionTransaction = applyMissionReward != null;
+            return true;
+        }
+
+        private bool ClaimRewards()
+        {
+            if (_pendingMissionTransaction)
             {
-                _onClaim?.Invoke();
-                _onClaim = null;
-            });
+                bool persisted = TryGrantRewardsAtomically(
+                    _pendingRewards,
+                    _applyMissionReward,
+                    _rollbackMissionReward,
+                    out bool applied);
+
+                if (!applied)
+                {
+                    Debug.LogError("[RewardManager] Mission rewards were not applied; the mission remains claimable.");
+                    ClearPendingClaim();
+                    return false;
+                }
+
+                if (!persisted)
+                {
+                    Debug.LogError("[RewardManager] Mission rewards were applied in memory but the atomic save failed.");
+                    SaveManager.Instance?.SaveAll();
+                }
+            }
+            else if (!GrantCurrencyRewards(_pendingRewards))
+            {
+                Debug.LogError("[RewardManager] Currency reward claim did not complete.");
+                ClearPendingClaim();
+                return false;
+            }
+
+            _pendingRewards.Clear();
+            return true;
+        }
+
+        private void CompleteClaim()
+        {
+            Action callback = _onClaim;
+            ClearPendingClaim();
+            callback?.Invoke();
+        }
+
+        private void ClearPendingClaim()
+        {
+            _onClaim = null;
+            _applyMissionReward = null;
+            _rollbackMissionReward = null;
+            _pendingMissionTransaction = false;
+            _pendingRewards.Clear();
+        }
+
+        /// <summary>
+        /// Applies currency rewards as a single balance mutation.
+        /// </summary>
+        public static bool GrantCurrencyRewards(IEnumerable<RewardData> rewards)
+        {
+            if (!TryBuildCurrencyTotals(rewards, out Dictionary<CurrencyType, long> currencyTotals))
+                return false;
+            if (currencyTotals.Count == 0) return true;
+            if (!CanGrantCurrencyTotals(currencyTotals, out EconomyManager economy))
+                return false;
+
+            foreach (var entry in currencyTotals)
+                economy.AddCurrency(entry.Key, entry.Value, "Reward");
+
+            return true;
+        }
+
+        /// <summary>
+        /// Applies a non-currency mission mutation and its currency rewards, then saves
+        /// one complete snapshot. The callback must leave no changes when it returns false.
+        /// </summary>
+        public static bool TryGrantRewardsAtomically(
+            IEnumerable<RewardData> rewards,
+            Func<bool> applyNonCurrencyReward,
+            Action rollbackNonCurrencyReward,
+            out bool applied)
+        {
+            applied = false;
+            if (!TryBuildCurrencyTotals(rewards, out Dictionary<CurrencyType, long> currencyTotals))
+                return false;
+
+            var saveManager = SaveManager.Instance;
+            if (saveManager == null)
+            {
+                Debug.LogError("[RewardManager] Cannot commit mission rewards: SaveManager is unavailable.");
+                return false;
+            }
+
+            return saveManager.TryExecuteAtomicSaveTransaction(() =>
+            {
+                if (!CanGrantCurrencyTotals(currencyTotals, out EconomyManager economy))
+                    return false;
+
+                bool applyAttempted = false;
+                bool rollbackAttempted = false;
+                try
+                {
+                    if (applyNonCurrencyReward != null)
+                    {
+                        applyAttempted = true;
+                        if (!applyNonCurrencyReward()) return false;
+                    }
+
+                    if (currencyTotals.Count > 0 &&
+                        !economy.TryAddCurrencyBatch(currencyTotals, "MissionReward"))
+                    {
+                        if (applyAttempted)
+                        {
+                            rollbackAttempted = true;
+                            rollbackNonCurrencyReward?.Invoke();
+                        }
+                        return false;
+                    }
+
+                    return true;
+                }
+                catch
+                {
+                    if (applyAttempted && !rollbackAttempted)
+                        rollbackNonCurrencyReward?.Invoke();
+                    throw;
+                }
+            }, out applied);
+        }
+
+        private static bool TryBuildCurrencyTotals(
+            IEnumerable<RewardData> rewards,
+            out Dictionary<CurrencyType, long> currencyTotals)
+        {
+            currencyTotals = new Dictionary<CurrencyType, long>();
+            if (rewards == null)
+            {
+                Debug.LogError("[RewardManager] Cannot grant a null reward collection.");
+                return false;
+            }
+
+            foreach (var reward in rewards)
+            {
+                if (reward == null || reward.Amount <= 0) continue;
+
+                CurrencyType currencyType;
+                switch (reward.Type)
+                {
+                    case RewardType.Gold:
+                        currencyType = CurrencyType.Gold;
+                        break;
+                    case RewardType.Gem:
+                        currencyType = CurrencyType.Gem;
+                        break;
+                    case RewardType.Meat:
+                        currencyType = CurrencyType.Meat;
+                        break;
+                    default:
+                        continue;
+                }
+
+                currencyTotals.TryGetValue(currencyType, out long total);
+                if (reward.Amount > long.MaxValue - total)
+                {
+                    Debug.LogError($"[RewardManager] Currency reward total overflow for {currencyType}.");
+                    return false;
+                }
+
+                currencyTotals[currencyType] = total + reward.Amount;
+            }
+
+            return true;
+        }
+
+        private static bool CanGrantCurrencyTotals(
+            IReadOnlyDictionary<CurrencyType, long> currencyTotals,
+            out EconomyManager economy)
+        {
+            economy = EconomyManager.Instance;
+            if (currencyTotals.Count == 0) return true;
+            if (economy == null)
+            {
+                Debug.LogError("[RewardManager] Cannot grant currency rewards: EconomyManager is unavailable.");
+                return false;
+            }
+
+            foreach (var entry in currencyTotals)
+            {
+                long current = economy.GetCurrency(entry.Key);
+                if (entry.Value < 0 || current < 0 || entry.Value > long.MaxValue - current)
+                {
+                    Debug.LogError($"[RewardManager] Currency reward would overflow {entry.Key}.");
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public void GiveEnemyReward(long goldReward, int expReward, string enemy)

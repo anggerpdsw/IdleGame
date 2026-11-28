@@ -2,8 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using IdleDefenseSurvival;
 using IdleDefenseSurvival.Items;
 using IdleDefenseSurvival.Economy;
+using IdleDefenseSurvival.Pet;
+using PlayerController = IdleDefenseSurvival.Player.Player;
 
 namespace IdleDefenseSurvival.Inventory
 {
@@ -166,6 +169,52 @@ namespace IdleDefenseSurvival.Inventory
         }
 
         /// <summary>
+        /// Adds a non-equipment item definition without partial insertion on capacity failure.
+        /// </summary>
+        public bool AddItemAtomically(string itemId, int quantity)
+        {
+            if (string.IsNullOrWhiteSpace(itemId) || quantity <= 0)
+            {
+                Debug.LogError("[InventoryService] Atomic item addition requires a valid item ID and positive quantity.");
+                return false;
+            }
+
+            var itemData = ItemDatabase.Instance?.GetItem(itemId);
+            if (itemData == null)
+            {
+                Debug.LogError($"[InventoryService] Atomic item addition failed; item not found: {itemId}");
+                return false;
+            }
+
+            if (itemData.Category == ItemCategory.Equipment)
+            {
+                Debug.LogError($"[InventoryService] Atomic item addition does not accept equipment '{itemId}'.");
+                return false;
+            }
+
+            int maxStack = itemData.StackSize > 1 ? itemData.StackSize : 1;
+            if ((long)quantity > (long)GetMaxCapacity() * maxStack)
+            {
+                Debug.LogError($"[InventoryService] Atomic item addition exceeds inventory capacity for '{itemId}' x{quantity}.");
+                return false;
+            }
+
+            var items = new List<InventoryItem>();
+            int remaining = quantity;
+            while (remaining > 0)
+            {
+                int stackQuantity = Math.Min(remaining, maxStack);
+                var item = CreateInventoryItem(itemId, stackQuantity);
+                item.StackId = Guid.NewGuid().ToString("N");
+
+                items.Add(item);
+                remaining -= stackQuantity;
+            }
+
+            return AddItemsAtomically(items);
+        }
+
+        /// <summary>
         /// Adds a fully-generated equipment instance. Preserves all rarity-rolled fields.
         /// Returns true on success, false on failure (e.g., inventory full).
         /// </summary>
@@ -228,6 +277,148 @@ namespace IdleDefenseSurvival.Inventory
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// Preflights stack merges and slot requirements, then commits the whole batch.
+        /// A failed preflight leaves all supplied items and existing stacks unchanged.
+        /// </summary>
+        public bool AddItemsAtomically(IReadOnlyList<InventoryItem> items)
+        {
+            if (items == null) return false;
+            if (items.Count == 0) return true;
+
+            var plannedStacks = new List<PlannedInventoryStack>();
+            var seenInstanceIds = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var slot in _slots)
+            {
+                if (!slot.IsEmpty)
+                {
+                    if (slot.Item.IsEquippable())
+                    {
+                        if (string.IsNullOrWhiteSpace(slot.Item.InstanceId) ||
+                            !seenInstanceIds.Add(slot.Item.InstanceId))
+                            return false;
+                    }
+
+                    plannedStacks.Add(new PlannedInventoryStack(slot.Item, slot.Item.Quantity, true));
+                }
+            }
+
+            var seenInputs = new HashSet<InventoryItem>();
+            var fullyMergedInputs = new List<InventoryItem>();
+            foreach (var item in items)
+            {
+                if (item == null || item.Quantity <= 0 ||
+                    !seenInputs.Add(item) ||
+                    _slots.Any(slot => !slot.IsEmpty && ReferenceEquals(slot.Item, item)))
+                    return false;
+
+                if (item.IsEquippable() &&
+                    (string.IsNullOrWhiteSpace(item.InstanceId) ||
+                     !seenInstanceIds.Add(item.InstanceId)))
+                    return false;
+
+                int remaining = item.Quantity;
+                if (item.CanStackWith(item))
+                {
+                    foreach (var stack in plannedStacks)
+                    {
+                        if (!stack.Item.CanStackWith(item)) continue;
+
+                        int maxStack = stack.Item.GetMaxStackSize();
+                        int canAdd = Math.Min(remaining, Math.Max(0, maxStack - stack.Quantity));
+                        if (canAdd <= 0) continue;
+
+                        stack.Quantity += canAdd;
+                        remaining -= canAdd;
+                        if (remaining <= 0) break;
+                    }
+                }
+
+                if (remaining > 0)
+                    plannedStacks.Add(new PlannedInventoryStack(item, remaining, false));
+                else
+                    fullyMergedInputs.Add(item);
+            }
+
+            int newSlotCount = plannedStacks.Count(stack => !stack.IsExisting);
+            int currentEmptyCount = _slots.Count(slot => slot.IsEmpty);
+            if (newSlotCount > currentEmptyCount)
+            {
+                int maximumAdditionalSlots = Math.Max(0, GetMaxCapacity() - Capacity);
+                if (newSlotCount > currentEmptyCount + maximumAdditionalSlots)
+                    return false;
+
+                int missingSlots = newSlotCount - currentEmptyCount;
+                try
+                {
+                    ExpandCapacity(missingSlots);
+                }
+                catch (Exception exception)
+                {
+                    // ExpandCapacity can throw from a capacity-change subscriber after
+                    // the slots have already been created. Continue only if preflight
+                    // capacity is now actually available.
+                    Debug.LogException(exception);
+                }
+
+                currentEmptyCount = _slots.Count(slot => slot.IsEmpty);
+                if (newSlotCount > currentEmptyCount) return false;
+            }
+
+            var emptySlots = _slots.Where(slot => slot.IsEmpty).Select(slot => slot.SlotIndex).ToList();
+            int nextEmptySlot = 0;
+            var changedStacks = new List<PlannedInventoryStack>();
+
+            // Commit state before publishing notifications so observers cannot see a
+            // partially-applied batch.
+            foreach (var stack in plannedStacks)
+            {
+                if (stack.IsExisting)
+                {
+                    if (stack.Quantity != stack.OriginalQuantity)
+                    {
+                        stack.Item.Quantity = stack.Quantity;
+                        changedStacks.Add(stack);
+                    }
+                    continue;
+                }
+
+                stack.Item.Quantity = stack.Quantity;
+                _slots[emptySlots[nextEmptySlot++]].Item = stack.Item;
+            }
+
+            foreach (var item in fullyMergedInputs)
+                item.Quantity = 0;
+
+            foreach (var stack in changedStacks)
+            {
+                try
+                {
+                    int slotIndex = _slots.FindIndex(slot => !slot.IsEmpty && ReferenceEquals(slot.Item, stack.Item));
+                    NotifyQuantityChanged(stack.Item, stack.Quantity - stack.OriginalQuantity, slotIndex);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
+            }
+
+            foreach (var stack in plannedStacks.Where(planned => !planned.IsExisting))
+            {
+                try
+                {
+                    int slotIndex = _slots.FindIndex(slot => !slot.IsEmpty && ReferenceEquals(slot.Item, stack.Item));
+                    NotifyAdded(stack.Item, slotIndex);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogException(exception);
+                }
+            }
+
+            return true;
         }
 
         public int RemoveItem(string instanceId, int quantity = 1)
@@ -678,32 +869,61 @@ namespace IdleDefenseSurvival.Inventory
 
         private bool UseConsumable(InventoryItem item, ItemData data)
         {
-            // Apply consumable effects
-            // This would integrate with player stats, healing, buffs, etc.
-            ConsumeItem(item.GetStackKey() ?? item.InstanceId, 1);
-            return true;
+            if (item == null || data is not PotionData potion) return false;
+
+            bool effectApplied;
+            switch (potion.PotionType)
+            {
+                case PotionType.Health:
+                {
+                    var player = PlayerController.Instance;
+                    if (player?.Vitals == null) return false;
+                    float amount = potion.CalculateAmount(player.Vitals.MaxHealth);
+                    effectApplied = player.Vitals.TryStartHealOverTime(amount, potion.EffectDuration);
+                    break;
+                }
+                case PotionType.Mana:
+                {
+                    var player = PlayerController.Instance;
+                    if (player?.Vitals == null) return false;
+                    float amount = potion.CalculateAmount(player.Vitals.MaxMana);
+                    effectApplied = player.Vitals.TryStartManaOverTime(amount, potion.EffectDuration);
+                    break;
+                }
+                case PotionType.Stamina:
+                {
+                    var pet = PetManager.Instance?.GetPetWithLowestStaminaPercentage();
+                    if (pet == null || pet.MaxStamina <= pet.CurrentStamina) return false;
+                    float amount = potion.CalculateAmount(pet.MaxStamina);
+                    if (amount <= 0f) return false;
+                    float before = pet.CurrentStamina;
+                    pet.RestoreStamina(amount);
+                    effectApplied = pet.CurrentStamina > before;
+                    break;
+                }
+                case PotionType.DebuffCleanse:
+                case PotionType.None:
+                default:
+                    // No player debuff-cleanse handler exists yet.
+                    return false;
+            }
+
+            return effectApplied && ConsumeItem(item.GetStackKey() ?? item.InstanceId, 1);
         }
 
         private bool OpenChest(InventoryItem item, ItemData data)
         {
-            // Open chest and give rewards
-            // This would use DropTable/LootGenerator
-            ConsumeItem(item.GetStackKey() ?? item.InstanceId, 1);
-            return true;
+            return false;
         }
 
         private bool UseSkillBook(InventoryItem item, ItemData data)
         {
-            // Learn skill
-            ConsumeItem(item.GetStackKey() ?? item.InstanceId, 1);
-            return true;
+            return false;
         }
 
         private bool UseUpgradeStone(InventoryItem item, ItemData data)
         {
-            // Apply upgrade stone
-            ConsumeItem(item.GetStackKey() ?? item.InstanceId, 1);
-            return true;
+            return false;
         }
         #endregion
 
@@ -788,7 +1008,7 @@ namespace IdleDefenseSurvival.Inventory
             }
             else
             {
-                // Stackable: identity + quantity + flags. StackId ('a'..'z') keeps distinct stacks of the
+                // Stackable: identity + quantity + flags. StackId keeps distinct stacks of the
                 // same item separate; KeyId = ItemId + StackId is the stable stack key across saves.
                 data.InstanceId = null;
                 data.StackId = item.StackId;
@@ -1186,5 +1406,21 @@ namespace IdleDefenseSurvival.Inventory
             return false;
         }
         #endregion
+
+        private sealed class PlannedInventoryStack
+        {
+            public readonly InventoryItem Item;
+            public readonly int OriginalQuantity;
+            public readonly bool IsExisting;
+            public int Quantity;
+
+            public PlannedInventoryStack(InventoryItem item, int quantity, bool isExisting)
+            {
+                Item = item;
+                Quantity = quantity;
+                OriginalQuantity = isExisting ? quantity : 0;
+                IsExisting = isExisting;
+            }
+        }
     }
 }

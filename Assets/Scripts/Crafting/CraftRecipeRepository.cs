@@ -46,7 +46,8 @@ namespace IdleDefenseSurvival.Crafting
                 if (equip.CraftRecipe != null)
                 {
                     var recipe = equip.CraftRecipe;
-                    _allRecipes[recipe.RecipeId] = recipe;
+                    if (!RegisterLoadedRecipe(recipe, "EquipmentData.CraftRecipe", dedicatedJson: false))
+                        continue;
 
                     // Auto-unlock if configured
                     if (recipe.AutoUnlock)
@@ -88,7 +89,6 @@ namespace IdleDefenseSurvival.Crafting
                 "Data/Crafting/Egg/dataRecipeEgg"
             };
 
-            int totalLoaded = 0;
             foreach (string path in recipeFiles)
             {
                 var asset = Resources.Load<TextAsset>(path);
@@ -102,11 +102,19 @@ namespace IdleDefenseSurvival.Crafting
                 {
                     var wrapper = JsonConvert.DeserializeObject<RecipeFile>(asset.text);
                     var recipes = wrapper?.Recipes;
-                    if (recipes == null) continue;
+                    if (recipes == null)
+                    {
+                        Debug.LogWarning($"[CraftRecipeRepository] Invalid recipe file {path}.json: missing Recipes array.");
+                        continue;
+                    }
 
                     foreach (var recipe in recipes)
                     {
-                        if (string.IsNullOrEmpty(recipe.RecipeId)) continue;
+                        if (recipe == null)
+                        {
+                            Debug.LogWarning($"[CraftRecipeRepository] Invalid null recipe entry in {path}.json; skipping.");
+                            continue;
+                        }
 
                         // Inject requirements into Ingredients array (skip for egg recipes)
                         var extraIngredients = new List<CraftIngredient>();
@@ -174,8 +182,8 @@ namespace IdleDefenseSurvival.Crafting
                         if (recipe.PetType > 0)
                             recipe.Category = ItemCategory.Pet;
 
-                        _allRecipes[recipe.RecipeId] = recipe;
-                        totalLoaded++;
+                        if (!RegisterLoadedRecipe(recipe, path, dedicatedJson: true))
+                            continue;
 
                         if (recipe.AutoUnlock)
                             UnlockRecipe(recipe.RecipeId, notify: false);
@@ -190,6 +198,32 @@ namespace IdleDefenseSurvival.Crafting
             }
 
             Debug.Log($"[CraftRecipeRepository] Loaded {_allRecipes.Count} recipes, {_unlockedRecipeIds.Count} unlocked, {_knownRecipeIds.Count} known");
+        }
+
+        /// <summary>
+        /// Validates and registers one loaded recipe. Duplicate IDs retain the repository's
+        /// established last-loaded-wins behavior: dedicated JSON is loaded after embedded
+        /// EquipmentData recipes, and later definitions within either source also win.
+        /// </summary>
+        private bool RegisterLoadedRecipe(CraftRecipeData recipe, string source, bool dedicatedJson)
+        {
+            if (recipe == null || !recipe.IsValid())
+            {
+                string recipeId = recipe?.RecipeId ?? "<null>";
+                Debug.LogWarning($"[CraftRecipeRepository] Invalid recipe '{recipeId}' from {source}; expected a RecipeId, DisplayName, and at least one ingredient. Skipping.");
+                return false;
+            }
+
+            if (_allRecipes.ContainsKey(recipe.RecipeId))
+            {
+                string precedence = dedicatedJson
+                    ? "using the later dedicated JSON definition"
+                    : "using the later EquipmentData definition";
+                Debug.LogWarning($"[CraftRecipeRepository] Duplicate RecipeId '{recipe.RecipeId}' from {source}; {precedence} (existing load-order precedence).");
+            }
+
+            _allRecipes[recipe.RecipeId] = recipe;
+            return true;
         }
 
         // ============ Public API ============
@@ -224,10 +258,14 @@ namespace IdleDefenseSurvival.Crafting
 
         public IReadOnlyList<CraftRecipeData> GetRecipesForItem(string itemId)
         {
-            // Deterministic equipment: recipe produces equipment of its EquipmentType
-            // All recipes for a slot produce items of that slot type
+            if (string.IsNullOrWhiteSpace(itemId))
+                return Array.Empty<CraftRecipeData>();
+
             return _allRecipes.Values
-                .Where(r => r != null && r.EquipmentType != EquipmentType.None)
+                .Where(recipe =>
+                    recipe?.Ingredients?.Any(ingredient =>
+                        ingredient != null &&
+                        string.Equals(ingredient.ItemId, itemId, StringComparison.OrdinalIgnoreCase)) == true)
                 .ToList();
         }
 

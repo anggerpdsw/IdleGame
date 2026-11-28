@@ -152,6 +152,8 @@ Call `PlayerStatsManager.InvalidateCache()` after:
 | Enhancement level changed | Equipment stats changed |
 | Buff applied/expired | Temporary modifiers changed |
 
+Unity-time temporary modifier expiry is owned by `ModifierManager`: its update loop checks `ExpireTime` every 0.1 seconds. The explicit `CleanupExpired()` API also handles legacy UTC (`ExpireUtc`) entries for existing callers. Removing an expired modifier marks its stat cache dirty; cache rebuilds ignore either clock when already expired. Effect-specific owners may still remove or replace their modifiers earlier when their own state ends.
+
 **DO NOT:**
 - Cache stale final stats in UI
 - Rebuild final stats manually (always use `PlayerStatsManager`)

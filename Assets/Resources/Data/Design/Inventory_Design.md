@@ -192,6 +192,15 @@ Konsekuensi:
   memindahkan item; posisi = pilihan user, disimpan apa adanya (urgbase slot index di save).
 - Refresh UI = baca `Slots` + filter tab + tampilkan berurutan; mapping `InventoryIndex` tetap.
 
+### Atomic item reward insertion
+
+`IInventoryService.AddItemAtomically(itemId, quantity)` is the all-or-none path for
+definition-based non-equipment rewards. It validates the item and capacity, creates any
+required split stacks, then delegates to `AddItemsAtomically` so a capacity failure
+does not partially increase existing stacks. Equipment is rejected; generated
+equipment must continue to use the equipment-instance path. Mission claims use this
+method so the item grant can be coordinated with currency and mission persistence.
+
 ## 7. TODO / Next Step
 
 - [ ] **Selesai (pass 1): ViewModel layer + presenter + per-slot refresh.**

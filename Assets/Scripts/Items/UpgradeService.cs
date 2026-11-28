@@ -3,6 +3,7 @@ using UnityEngine;
 using IdleDefenseSurvival.Inventory;
 using IdleDefenseSurvival.Equipment;
 using IdleDefenseSurvival.Economy;
+using IdleDefenseSurvival.Upgrade;
 
 namespace IdleDefenseSurvival.Items
 {
@@ -88,9 +89,9 @@ namespace IdleDefenseSurvival.Items
             SocketService.Instance?.UpdateSocketStates(item);
             GemService.Instance?.UpdateSocketUnlocks(item);
 
-            // Refresh equipment modifiers if equipped
-            if (item.IsEquipped)
-                EquipmentService.Instance?.ApplyItemStatModifiers(item, item.EquippedSlot, true);
+            // Share the material-upgrade refresh path so level-scaled secondary
+            // attributes and equipped modifiers stay in sync for either route.
+            UpgradeManager.RefreshEquipmentStats(item, currentLevel);
 
             // Mark item dirty for UI update
             InventoryService.Instance?.MarkItemDirty(item.InstanceId, DirtyType.Upgrade);

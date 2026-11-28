@@ -664,7 +664,7 @@ Verified against `Assets/Scripts/` and `Assets/Resources/Data/`. Paths are repo-
 | Crafting (own domain) | `Scripts/Crafting/CraftingManager.cs` is the entry point. Pipeline files in `Scripts/Crafting/`: `CraftRollService.cs`, `CraftValidator.cs`, `CraftRecipeValidationRunner.cs`, `CraftCostResolver.cs`, `CraftTransactionService.cs`, `CraftContextBuilder.cs`, `CraftPipeline.cs`, `CraftResultValidator.cs`, `CraftRewardBuilder.cs`, `CraftRewardService.cs`, `CraftCompletionService.cs`, `CraftPersistenceService.cs`, `CraftQueueService.cs`, `CraftModifiers.cs`, `CraftRecipeData.cs`, `CraftRecipeRepository.cs`, `CraftingConfig.cs`, `CraftData.cs`, `CraftJob.cs`, `AttributeRollService.cs`. UI: `Scripts/Crafting/JobEntryUI.cs`, `Scripts/Controller/CraftingController.cs`, `CraftingUIController.cs`, `CraftingRecipeEntry.cs`. Data: `Assets/Resources/Data/Crafting/dataConfigCrafting.json`, `Crafting/Equipment/dataBaseEquipment.json`, per-slot `Crafting/Equipment/dataRecipeHat.json` … `dataRecipeShoes.json`, `Crafting/Potion/dataRecipeHealthPotion.json`, `dataRecipeManaPotion.json`. **There is no `Scripts/Items/CraftService.cs`** — the file map in old CLAUDE.md is wrong. |
 | Potion (consumable subtypes) | `Assets/Resources/Data/Items/Potion/dataHealthPotion.json`, `dataManaPotion.json`; consumed via `Scripts/UI/Game/ItemConsumableUI.cs` |
 | Economy | `Scripts/Economy/EconomyManager.cs`, `Scripts/Economy/CurrencyData.cs`, `Scripts/Core/Interfaces/IEconomyService.cs` |
-| Save | `Scripts/Manager/SaveManager.cs` (root), `Scripts/Data/SaveData.cs`, `Scripts/Save/EquipmentSerializer.cs`, `Scripts/Save/InventorySerializer.cs`; constants: `Scripts/Utilities/GameConstants.cs` (`CURRENT_SAVE_VERSION = 4`) |
+| Save | `Scripts/Manager/SaveManager.cs` (root), `Scripts/Data/SaveData.cs`, `Scripts/Save/EquipmentSerializer.cs`, `Scripts/Save/InventorySerializer.cs`; constants: `Scripts/Utilities/GameConstants.cs` (`CURRENT_SAVE_VERSION = 8`) |
 | Daily | `Scripts/Daily/DailyRewardService.cs` (logic), `DailyRewardManager.cs`, `DailyRewardSaveData.cs`, `DailyRewardSlot.cs`, `DailyRewardUI.cs` |
 | Idle | `Scripts/IdleReward/IdleRewardManager.cs`, `IdleRewardUI.cs`, `IdleRewardData.cs` |
 | Ultimates | `Scripts/Ultimate/UltimateManager.cs` (registration host), `UltimateFactory.cs` (static registry), `IUltimateHandler.cs` (interface). 8 handler ids registered from `UltimateManager.Awake`: Void, Tank, Root, Bomb, Fountain, Cloud, Lightning, Shockwave. Definitions: `Assets/Resources/Data/Player/dataUltimate.json`. Handler implementations exist as separate files under `Scripts/Ultimate/` (e.g., `VoidHandler.cs`, `TankHandler.cs`, etc.). |
@@ -988,6 +988,10 @@ Any non-additive `SaveData` shape change requires:
 | Version | Date | Schema break | Migration |
 |---|---|---|---|
 | 4 | 2026-09 | `pets` array added (`List<PetSaveEntry>`) | backward compatible with v3; no migration needed for new array |
+| 5 | 2026-10 | `petUnlockedSlots` moved to top-level save data | migration/repair handled by `SaveManager` |
+| 6 | 2026-10 | card behavior-driven architecture save state added | migration/repair handled by `SaveManager` |
+| 7 | 2026-10 | event system save state (`EventSaveData`) added | migrate/initialize event state in `SaveManager` |
+| 8 | 2026-11 | event incident deduplication state (`triggeredIncidents`) added | migration/repair handled by `SaveManager` |
 | 3 | 2026-08 | flat `Items[]` save; category derived from `ItemId`; slot via `SlotIndex` | see `Scripts/Save/InventorySerializer.cs` and `Scripts/Save/EquipmentSerializer.cs`; old nested save shapes are normalized on load |
 | 2 | prior | per-domain nested save sections | superseded by v3 flat layout |
 | 1 | initial | first shipping save | superseded by v2 |
@@ -1046,7 +1050,7 @@ All detailed system specifications (formerly §8-27 of this file) have been extr
 | `Mission_Design.md` | Mission system | 6 event types, lifecycle, cooldowns |
 | `VIP_Design.md` | VIP system | 3 bool flags, integrations |
 | `Crafting_Design.md` | Crafting system | Pipeline stages, queue management, VIP modifiers |
-| `SaveManager_Design.md` | Save/load system | Schema v1-v4, migration flows |
+| `SaveManager_Design.md` | Save/load system | Schema v1-v8, migration flows |
 | **Technical** | | |
 | `ScenePersistence_Design.md` | Scene architecture | 6 scenes, DontDestroyOnLoad pattern |
 | `UI_Design.md` | UI architecture | Presentation layer principles, event-driven updates |

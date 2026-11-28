@@ -4,6 +4,7 @@ using System.Collections;
 using System.IO;
 using UnityEngine;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using IdleDefenseSurvival.Economy;
 using System;
 using IdleDefenseSurvival.Data;
@@ -156,6 +157,10 @@ namespace IdleDefenseSurvival.Manager
         private float _autoSaveTimer = 0f;
         private float _sessionPlayTime = 0f; // Accumulate real-time playtime this session (unscaled)
         private bool _isLoading = false;
+        private bool _atomicSaveTransactionActive;
+        private bool _writingAtomicSaveTransaction;
+        private bool _saveWritesBlocked = true;
+        private string _saveWritesBlockedReason = "Save loading has not completed.";
 
         // -------------------------------------------------------------------
         // Default Data to Save
@@ -192,6 +197,7 @@ namespace IdleDefenseSurvival.Manager
         /// </summary>
         public void SaveAll()
         {
+            if (_atomicSaveTransactionActive) return;
             if (!CanSave) return; // Block saves during load and before load completes
             try
             {
@@ -205,12 +211,71 @@ namespace IdleDefenseSurvival.Manager
         }
 
         /// <summary>
+        /// Applies a synchronous runtime mutation and persists one complete snapshot.
+        /// The callback must leave runtime state unchanged when it returns false.
+        /// Nested SaveAll calls are suppressed until the transaction has finished.
+        /// Returns true only when the durable write succeeds; applied remains true
+        /// if the mutation succeeded but the write failed.
+        /// </summary>
+        public bool TryExecuteAtomicSaveTransaction(Func<bool> apply, out bool applied)
+        {
+            applied = false;
+            if (apply == null)
+            {
+                Debug.LogError("[SaveManager] Cannot execute a null save transaction.");
+                return false;
+            }
+
+            if (!CanSave)
+            {
+                Debug.LogError("[SaveManager] Cannot execute a save transaction before save loading completes.");
+                return false;
+            }
+
+            if (_saveWritesBlocked)
+            {
+                Debug.LogError($"[SaveManager] Cannot execute a save transaction: {_saveWritesBlockedReason}");
+                return false;
+            }
+
+            if (_atomicSaveTransactionActive)
+            {
+                Debug.LogError("[SaveManager] Cannot execute a nested atomic save transaction.");
+                return false;
+            }
+
+            _atomicSaveTransactionActive = true;
+            try
+            {
+                if (!apply()) return false;
+
+                applied = true;
+                _writingAtomicSaveTransaction = true;
+                PersistDurably(GatherAllData());
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogError($"[SaveManager] Atomic save transaction failed: {exception.Message}\n{exception.StackTrace}");
+                return false;
+            }
+            finally
+            {
+                _writingAtomicSaveTransaction = false;
+                _atomicSaveTransactionActive = false;
+            }
+        }
+
+        /// <summary>
         /// Gather fresh runtime state (including journal) and durably persist (I-17).
         /// Used by CraftTransactionService at each checkpoint so no stale SaveData is written.
         /// Throws IOException on filesystem failure so the transaction caller can react.
         ///</summary>
         public void PersistCurrentStateDurably()
         {
+            if (_atomicSaveTransactionActive)
+                throw new InvalidOperationException("The active atomic save transaction owns persistence.");
+
             var data = GatherAllData();
             PersistDurably(data);
         }
@@ -250,6 +315,9 @@ namespace IdleDefenseSurvival.Manager
         {
             if (_isLoading) return;
             _isLoading = true;
+            IsSaveLoaded = false;
+            _saveWritesBlocked = true;
+            _saveWritesBlockedReason = "Save loading has not completed.";
             try
             {
                 if (!File.Exists(SaveFile))
@@ -259,6 +327,8 @@ namespace IdleDefenseSurvival.Manager
                     {
                         currency = GatherCurrency()
                     };
+                    _saveWritesBlocked = false;
+                    _saveWritesBlockedReason = null;
                     PersistDurably(initialData);
                     Debug.Log("[SaveManager] Initial save created.");
                     NotifySaveLoaded();
@@ -279,24 +349,48 @@ namespace IdleDefenseSurvival.Manager
                     {
                         currency = GatherCurrency()
                     };
+                    _saveWritesBlocked = false;
+                    _saveWritesBlockedReason = null;
                     PersistDurably(saveData);
                     Debug.Log("[SaveManager] Initial save created.");
-                    NotifySaveLoaded();
-                    AccountManager.Instance?.NotifyDataLoaded();
-                    // return;
                 }
 
-                // Validate + migrate + repair old save files before applying
+                // A legacy currency dictionary has no proven conversion to the current
+                // instance-based inventory schema. Preserve such saves for manual recovery.
+                if (saveData.inventory != null && saveData.inventory.Count > 0)
+                {
+                    throw new SaveLoadBlockedException(
+                        "Save contains legacy SaveData.inventory entries, but no lossless migration to inventoryData is defined.");
+                }
+
+                int loadedVersion = saveData.version;
                 UpgradeSave(saveData);
+                bool legacyEquipmentNormalized = ValidateDomainSaveData(saveData);
+
+                // Only allow writes after the complete payload has passed version and
+                // inventory/equipment validation. Persist version migrations atomically.
+                _saveWritesBlocked = false;
+                _saveWritesBlockedReason = null;
+                if (saveData.version != loadedVersion || legacyEquipmentNormalized)
+                    PersistDurably(saveData);
 
                 ApplyAllData(saveData);
                 _lastLoadedSaveData = saveData;
                 NotifySaveLoaded();
             }
+            catch (SaveLoadBlockedException e)
+            {
+                _saveWritesBlocked = true;
+                _saveWritesBlockedReason = e.Message;
+                IsSaveLoaded = false;
+                Debug.LogError($"[SaveManager] Load blocked; the original save was preserved and saving is disabled. {e.Message}");
+            }
             catch (Exception e)
             {
+                _saveWritesBlocked = true;
+                _saveWritesBlockedReason = e.Message;
+                IsSaveLoaded = false;
                 Debug.LogError($"[SaveManager] Failed to load: {e.Message}\n{e.StackTrace}");
-                NotifySaveLoaded();
             }
             finally
             {
@@ -321,6 +415,8 @@ namespace IdleDefenseSurvival.Manager
         private void UpgradeSave(SaveData data)
         {
             if (data == null) return;
+            if (data.version < 1 || data.version > GameConstants.CURRENT_SAVE_VERSION)
+                throw new SaveLoadBlockedException($"Unsupported save version {data.version}.");
 
             // Repair missing fields for any version
             data.account ??= new AccountData();
@@ -342,6 +438,50 @@ namespace IdleDefenseSurvival.Manager
                 data.eventData ??= new EventSaveData();
                 data.version = 7;
             }
+
+            // v7 -> v8: incident deduplication state. Old event saves begin with an
+            // empty set; existing event progress and identifiers remain untouched.
+            if (data.version < 8)
+            {
+                data.eventData ??= new EventSaveData();
+                data.eventData.triggeredIncidents ??= new HashSet<string>();
+                data.version = 8;
+            }
+
+            data.version = GameConstants.CURRENT_SAVE_VERSION;
+        }
+
+        private static bool ValidateDomainSaveData(SaveData data)
+        {
+            bool legacyEquipmentNormalized = false;
+            if (data.equipmentData != null
+                && !EquipmentSerializer.NormalizeLegacyReferences(
+                    data.equipmentData,
+                    out legacyEquipmentNormalized,
+                    out string legacyEquipmentError))
+            {
+                throw new SaveLoadBlockedException(
+                    $"Legacy equipment save data cannot be migrated safely: {legacyEquipmentError}");
+            }
+
+            if (data.inventoryData != null
+                && !InventorySerializer.ValidateSaveData(data.inventoryData, out string inventoryError))
+            {
+                throw new SaveLoadBlockedException($"Inventory save data is invalid: {inventoryError}");
+            }
+
+            if (data.equipmentData != null
+                && !EquipmentSerializer.ValidateSaveData(data.equipmentData, data.inventoryData, out string equipmentError))
+            {
+                throw new SaveLoadBlockedException($"Equipment save data is invalid: {equipmentError}");
+            }
+
+            return legacyEquipmentNormalized;
+        }
+
+        private sealed class SaveLoadBlockedException : Exception
+        {
+            public SaveLoadBlockedException(string message) : base(message) { }
         }
 
         public void DeleteAll()
@@ -609,6 +749,13 @@ namespace IdleDefenseSurvival.Manager
         ///</summary>
         public void PersistDurably(SaveData data)
         {
+            if (_atomicSaveTransactionActive && !_writingAtomicSaveTransaction)
+                throw new InvalidOperationException("The active atomic save transaction owns persistence.");
+
+            if (_saveWritesBlocked)
+                throw new InvalidOperationException(
+                    $"Save write blocked because the loaded save is not safe to overwrite. {_saveWritesBlockedReason}");
+
             if (!Directory.Exists(SaveDir)) Directory.CreateDirectory(SaveDir);
             string json = JsonConvert.SerializeObject(data, Formatting.Indented,
                 new JsonSerializerSettings
@@ -617,35 +764,34 @@ namespace IdleDefenseSurvival.Manager
                     Converters = { new CustomDataConverter() }
                 });
             string tempPath = SaveFile + ".tmp";
-            File.WriteAllText(tempPath, json);
-
-            // Robust atomic replace with fallback for locked files (Windows)
-            if (File.Exists(SaveFile))
+            try
             {
-                try
+                File.WriteAllText(tempPath, json);
+
+                if (File.Exists(SaveFile))
                 {
                     File.Replace(tempPath, SaveFile, null);
                 }
-                catch (IOException)
+                else
                 {
-                    // File locked (antivirus/OneDrive/debugger) - fallback to delete + move
-                    Debug.LogWarning("[SaveManager] File.Replace failed (file locked). Falling back to Delete+Move.");
-                    try
-                    {
-                        File.Delete(SaveFile);
-                        File.Move(tempPath, SaveFile);
-                    }
-                    catch (Exception fallbackEx)
-                    {
-                        Debug.LogError($"[SaveManager] Fallback save failed: {fallbackEx.Message}");
-                        if (File.Exists(tempPath)) File.Delete(tempPath);
-                        throw;
-                    }
+                    File.Move(tempPath, SaveFile);
                 }
             }
-            else
+            catch
             {
-                File.Move(tempPath, SaveFile);
+                if (File.Exists(tempPath))
+                {
+                    try
+                    {
+                        File.Delete(tempPath);
+                    }
+                    catch (Exception cleanupException)
+                    {
+                        Debug.LogError($"[SaveManager] Failed to remove temporary save file: {cleanupException.Message}");
+                    }
+                }
+
+                throw;
             }
         }
 
@@ -654,6 +800,32 @@ namespace IdleDefenseSurvival.Manager
             if (!File.Exists(SaveFile)) return null;
             string json = File.ReadAllText(SaveFile);
             if (string.IsNullOrEmpty(json)) return null;
+
+            JObject saveObject;
+            try
+            {
+                saveObject = JObject.Parse(json);
+            }
+            catch (Exception e)
+            {
+                Debug.LogError($"[SaveManager] JSON parse error: {e.Message}");
+                return null;
+            }
+
+            var versionToken = saveObject["version"];
+            if (versionToken == null || versionToken.Type != JTokenType.Integer
+                || !int.TryParse(versionToken.ToString(), out int fileVersion))
+            {
+                throw new SaveLoadBlockedException(
+                    "Save version is missing or invalid; refusing to treat it as a fresh/corrupt save.");
+            }
+
+            if (fileVersion < 1 || fileVersion > GameConstants.CURRENT_SAVE_VERSION)
+            {
+                throw new SaveLoadBlockedException(
+                    $"Save version {fileVersion} is outside the supported range 1-{GameConstants.CURRENT_SAVE_VERSION}.");
+            }
+
             try
             {
                 var save = JsonConvert.DeserializeObject<SaveData>(json,
@@ -662,6 +834,8 @@ namespace IdleDefenseSurvival.Manager
                         NullValueHandling = NullValueHandling.Ignore,
                         Converters = { new CustomDataConverter() }
                     });
+                if (save == null) return null;
+                save.version = fileVersion;
 
                 // v4->v5 migration: petUnlockedSlots moved from per-pet to AccountData.maxPet
                 if (save.version < 5)

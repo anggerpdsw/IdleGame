@@ -95,7 +95,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         {
             int maxSouls = Mathf.RoundToInt(GetParameter("MaxSouls", 66f));
             string countPart = $"{_soulCount}/{maxSouls}";
-            string remainingPart = _soulCount < maxSouls ? $"{GetRemainingKills()} kills left\n" : "MAX\n";
+            string remainingPart = _soulCount < maxSouls ? $"{GetRemainingKills()}\n" : "MAX\n";
             return new CardHUDData(GetCardIcon(), $"{remainingPart}{countPart}");
         }
     }

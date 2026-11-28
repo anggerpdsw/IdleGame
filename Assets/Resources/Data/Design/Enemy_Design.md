@@ -2,7 +2,7 @@
 
 **Purpose:** Enemy AI, spawning, movement, combat behavior, status effects, death handling.
 
-**Last Updated:** 2026-10-01
+**Last Updated:** 2026-11-28
 
 ---
 
@@ -185,6 +185,14 @@ bool RollHit()
     return Utilityku.Chance(hitChance);
 }
 ```
+
+### 6.1 Ravager charge
+
+The charge behavior is selected by `EnemyData.HasCharge` and uses the charge fields in `dataEnemy.json`. A Ravager approaches normally until it enters its attack range, then stops and telegraphs. At the start of the wind-up it captures the direction to the player's current position; when the wind-up ends, it moves in that fixed straight direction at `moveSpeed × chargeSpeedMultiplier` for `chargeDuration`. Moving during the telegraph can therefore evade the line of attack. After the dash it waits for `chargeCooldown`, then resumes approaching and repeats.
+
+Normal attacks are suppressed during wind-up and dash. A direct player collision can damage the player at most once per dash. A stun cancels a pending wind-up and delays the next attempt until the stun ends.
+
+Data fields: `chargeWindupDuration`, `chargeDuration`, `chargeSpeedMultiplier`, and `chargeCooldown`. Enemies without a valid charge configuration continue using the standard movement and attack flow.
 
 ---
 
@@ -429,6 +437,8 @@ _healthBar.SetHealth(_currentHP / _maxHP);  // 0-1 range
 [ ] Enemy attacks at correct AttackSpeed
 [ ] Enemy damage applies to player HP
 [ ] Enemy takes damage from projectiles
+[ ] Ravager approaches, telegraphs, and charges along the locked direction
+[ ] Ravager collision damage is applied at most once per charge
 [ ] Enemy health bar updates correctly
 [ ] Status effects apply (slow, stun, defense break)
 [ ] Enemy dies at HP = 0
@@ -484,3 +494,4 @@ _healthBar.SetHealth(_currentHP / _maxHP);  // 0-1 range
 | Date | Change | Reason |
 |------|--------|--------|
 | 2026-09-16 | Initial design doc | Documentation refactor |
+| 2026-11-28 | Document Ravager's wind-up and locked-direction charge | Describe charge timing, movement, damage, and configuration |

@@ -10,6 +10,7 @@ using IdleDefenseSurvival.Stats;
 using IdleDefenseSurvival.Card;
 using IdleDefenseSurvival.Card.Behavior;
 using IdleDefenseSurvival.Card.Behavior.Implementations;
+using IdleDefenseSurvival.Pet;
 
 namespace IdleDefenseSurvival.Player
 {
@@ -27,6 +28,9 @@ namespace IdleDefenseSurvival.Player
         [Header("Lifetime")]
         [Tooltip("Maximum distance the projectile can travel before self-destructing.")]
         [SerializeField] private float _maxDistance = 25f;
+
+        [Tooltip("Maximum active time before the projectile is returned to its pool.")]
+        [SerializeField] private float _maxLifetime = 3f;
 
         [Tooltip("Radius to detect hit on target using distance check (fallback).")]
         [SerializeField] private float _hitRadius = 0.5f;
@@ -53,6 +57,8 @@ namespace IdleDefenseSurvival.Player
         private ProjectileOwner _owner;
         public ProjectileOwner Owner => _owner;
         private Player _player;
+        private PetRuntime _pet;
+        private Element _petElement;
         private TankInstance _tank;
         private EnemyAi _enemyShooter;
         private string _sourceName;
@@ -78,6 +84,7 @@ namespace IdleDefenseSurvival.Player
         private bool _isMultiShoot = false;  // Track apakah projectile ini dari multi-shoot
         private bool _isEnemyDied = false;  // Track apakah enemy sudah Die
         private bool _isInfiniteArsenal;
+        private float _lifetimeTimer;
 
         // Track enemies yang sudah terkena oleh projectile ini (untuk bounce chain)
         private readonly HashSet<Transform> _hitEnemies = new();
@@ -114,6 +121,8 @@ namespace IdleDefenseSurvival.Player
             _target = null;
             _owner = ProjectileOwner.Player;
             _player = null;
+            _pet = null;
+            _petElement = Element.None;
             _tank = null;
             _baseDamage = 0f;
             _damageMultiplier = 1f;
@@ -139,6 +148,7 @@ namespace IdleDefenseSurvival.Player
 
             _isEnemyDied = false;
             _isInfiniteArsenal = false;
+            _lifetimeTimer = 0f;
             _pierceCount = 0; // reset pierce tracker
             _isPiercing = false;
             _isReturning = false;
@@ -156,9 +166,15 @@ namespace IdleDefenseSurvival.Player
                 _isEnemyDied = true;
         }
 
+        private void OnDestroy()
+        {
+            EnemyDeathHandler.OnEnemyKilled -= OnEnemyKilledHandler;
+        }
+
         private void GuardEventSub()
         {
             _isEnemyDied = false;
+            _lifetimeTimer = 0f;
             EnemyDeathHandler.OnEnemyKilled -= OnEnemyKilledHandler;
             EnemyDeathHandler.OnEnemyKilled += OnEnemyKilledHandler;
         }
@@ -241,6 +257,24 @@ namespace IdleDefenseSurvival.Player
             _defenseBreakDuration = 7f;
         }
 
+        public void InitializeFromPet(Transform target, PetRuntime pet, float damageMultiplier)
+        {
+            _owner = ProjectileOwner.Player;
+            SetProjectileSprite(_playerBulletSprite);
+
+            _target = target;
+            _pet = pet;
+            _damageMultiplier = damageMultiplier;
+            _player = null;
+            GuardEventSub();
+            _startPosition = transform.position;
+            _baseDamage = pet != null ? pet.GetAttack() : 0f;
+
+            _petElement = Element.None;
+            if (pet != null && !string.IsNullOrEmpty(pet.Element))
+                System.Enum.TryParse(pet.Element, true, out _petElement);
+        }
+
         public void InitializeFromEnemy(Transform target, EnemyAi enemy)
         {
             _owner = ProjectileOwner.Enemy;
@@ -256,13 +290,13 @@ namespace IdleDefenseSurvival.Player
 
         private void FixedUpdate()
         {
-            if (_hasHit) return;
-
-            if (_target == null && !_isReturning)
+            if (!_isReturning && HasUnavailableTarget())
             {
                 ReturnToPool();
                 return;
             }
+
+            if (_hasHit) return;
 
             // Kompensasi Time.timeScale: bagi speed dengan timeScale supaya
             // kecepatan visual tetap konsisten di semua game speed (0.5x-7.5x).
@@ -304,7 +338,22 @@ namespace IdleDefenseSurvival.Player
 
         private void Update()
         {
+            if (!_isReturning && HasUnavailableTarget())
+            {
+                ReturnToPool();
+                return;
+            }
+
             if (_hasHit) return;
+
+            if (Time.timeScale > 0f)
+                _lifetimeTimer += Time.unscaledDeltaTime;
+
+            if (_lifetimeTimer >= _maxLifetime)
+            {
+                ReturnToPool();
+                return;
+            }
 
             float distanceTraveled = Vector3.Distance(_startPosition, transform.position);
 
@@ -351,6 +400,11 @@ namespace IdleDefenseSurvival.Player
             }
 
             // Hit detection handled by OnTriggerEnter2D with Continuous collision detection
+        }
+
+        private bool HasUnavailableTarget()
+        {
+            return _target == null || !_target.gameObject.activeInHierarchy || _isEnemyDied;
         }
 
         private void OnTriggerEnter2D(Collider2D collision)
@@ -499,6 +553,11 @@ namespace IdleDefenseSurvival.Player
 
             float actualDamageDealt = player.TakeDamage(damageData);
 
+            // OnHit effects belong to an actual successful player hit.
+            // Shields, immunity, and evasion can reduce damage to zero.
+            if (actualDamageDealt > 0f)
+                EnemyEffectProcessor.ProcessOnHit(_enemyShooter, player);
+
             // Process Vampiric LifeSteal after actual damage is known
             if (_enemyShooter != null)
                 EnemyEffectProcessor.ProcessVampiricLifeSteal(_enemyShooter, actualDamageDealt);
@@ -554,6 +613,24 @@ namespace IdleDefenseSurvival.Player
                             ReturnToPool();
                             return;
                         }
+                    }
+
+                    if (_pet != null)
+                    {
+                        float petDamage = _baseDamage * _damageMultiplier;
+                        DamageData damageData = new(
+                            damage: petDamage,
+                            type: DamageType.Normal,
+                            crit: CriticalType.None,
+                            source: $"Pet_{_pet.PetId}"
+                        )
+                        {
+                            Element = _petElement
+                        };
+
+                        enemy.TakeDamage(damageData);
+                        ReturnToPool();
+                        return;
                     }
 
                     if (_player != null)  {
@@ -788,6 +865,7 @@ namespace IdleDefenseSurvival.Player
                                     _hitEnemies.Clear();
 
                                     _target = nextTarget;
+                                    _isEnemyDied = false;
                                     _pierceCount--;
                                     _bounceIndex++;
                                     _hasHit = false;
@@ -810,6 +888,7 @@ namespace IdleDefenseSurvival.Player
                             {
                                 // OPTIMIZATION: Ubah target projectile yang sama (tidak instantiate baru)
                                 _target = nextTarget;
+                                _isEnemyDied = false;
                                 if (damageData.HasBounce && _bounceCount > 0)
                                 {
                                     _bounceCount--;

@@ -79,44 +79,65 @@
 - `Assets/Resources/Data/Crafting/Potion/dataRecipeHealthPotion.json` — HP potions
 - `Assets/Resources/Data/Crafting/Potion/dataRecipeManaPotion.json` — Mana potions
 
+### Runtime loading and duplicate IDs
+
+`CraftRecipeRepository` loads `EquipmentData.CraftRecipe` definitions first, then the dedicated recipe JSON files in its fixed load order. A valid dedicated JSON definition with an ID already loaded from equipment data intentionally replaces that earlier definition. For any duplicate `RecipeId`, the later loaded definition wins; the loader emits a warning describing the incoming source and precedence. This preserves current behavior while making accidental collisions visible. Recipe IDs should otherwise be unique.
+
+The loader skips invalid definitions (missing `RecipeId`, `DisplayName`, or all ingredients) and logs a warning. JSON ingredient requirements are injected before validation.
+
+### Recipe lookup by item
+
+`ICraftService.GetRecipesForItem(itemId)` returns every loaded recipe whose
+`Ingredients` array contains that item ID, compared case-insensitively. It includes
+recipes across categories and does not filter by unlock state; dynamically injected
+requirements are included because they are merged into `Ingredients` during loading.
+Null, empty, or whitespace IDs return an empty list. This is an ingredient lookup,
+not an output lookup: `CraftRecipeData` has no `ResultItemId` field. Output identity
+is handled separately by `CraftRewardService` (equipment currently derives its ID
+from `DisplayName`; potions use `PotionType` and `Rarity`).
+
 ---
 
 ## 3. Recipe Schema
 
-**Equipment recipe:**
+**Equipment recipe JSON:**
 
 ```json
 {
-  "recipeId": "recipe_hat_leather_1",
-  "resultItemId": "hat_leather_1",
-  "resultQuantity": 1,
-  "craftTime": 60.0,
-  "goldCost": 100,
-  "materials": [
-    {"itemId": "leather", "quantity": 5},
-    {"itemId": "thread", "quantity": 2}
+  "RecipeId": "craft_hat_r1",
+  "DisplayName": "Cotton Hat",
+  "EquipmentType": 1,
+  "Rarity": 1,
+  "RequiredBlacksmithLevel": 1,
+  "Ingredients": [
+    {"ItemId": "cotton_thread", "Count": 6},
+    {"ItemId": "disposed_logs", "Count": 2}
   ],
-  "requiredLevel": 1,
-  "requiredTier": 1,
-  "jobTags": []
+  "BaseCraftTime": 20.0,
+  "TimePerAdditionalUnit": 20.0
 }
 ```
 
-**Potion recipe:**
+**Potion recipe JSON:**
 
 ```json
 {
-  "recipeId": "recipe_potion_hp_small",
-  "resultItemId": "potion_hp_small",
-  "resultQuantity": 3,
-  "craftTime": 10.0,
-  "goldCost": 50,
-  "materials": [
-    {"itemId": "herb_healing", "quantity": 2},
-    {"itemId": "water", "quantity": 1}
+  "RecipeId": "craft_hp_potion_r1",
+  "DisplayName": "Small Health Potion",
+  "PotionType": 1,
+  "Rarity": 1,
+  "RequiredAlchemistLevel": 1,
+  "Ingredients": [
+    {"ItemId": "red_berry", "Count": 2},
+    {"ItemId": "ginger", "Count": 3},
+    {"ItemId": "water", "Count": 1}
   ]
 }
 ```
+
+`CraftRecipeData` has no `ResultItemId` field; equipment and potion results are
+derived from recipe metadata by the craft-result pipeline. The lookup API above
+does not determine output IDs.
 
 ---
 

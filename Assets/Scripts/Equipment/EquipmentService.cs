@@ -142,6 +142,11 @@ namespace IdleDefenseSurvival.Equipment
         }
         #endregion
 
+        private void Update()
+        {
+            _effectService?.UpdateEffects(Time.deltaTime);
+        }
+
         #region Core Operations
         public bool Equip(InventoryItem item, EquipmentType slot = EquipmentType.None)
         {

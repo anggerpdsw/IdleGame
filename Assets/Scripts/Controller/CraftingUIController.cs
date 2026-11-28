@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Events;
 using TMPro;
 using IdleDefenseSurvival.Crafting;
 using IdleDefenseSurvival.Inventory;
@@ -86,6 +87,10 @@ namespace IdleDefenseSurvival.Controller
         private readonly List<CraftingRecipeEntry> _entries = new();
         private readonly List<GameObject> _materialRows = new();
         private readonly List<JobEntryUI> _jobEntries = new();
+        private readonly List<(Button button, UnityAction listener)> _buttonListeners = new();
+        private CraftingManager _boundCraftingManager;
+        private bool _isBound;
+        private bool _hasStarted;
 
         #region Pure decision logic (EditMode-testable)
 
@@ -119,27 +124,39 @@ namespace IdleDefenseSurvival.Controller
             if (_materialRowTemplate != null) _materialRowTemplate.SetActive(false);
         }
 
+        private void OnEnable()
+        {
+            if (_hasStarted)
+                Bind();
+        }
+
         private void Start()
         {
+            _hasStarted = true;
             Bind();
         }
 
         private void Bind()
         {
+            if (_isBound) return;
+
             var svc = CraftingManager.Instance;
             if (svc == null)
             {
                 Debug.LogError("[CraftingUIController] CraftingManager.Instance is null — scene cannot operate.");
                 return;
             }
+            _boundCraftingManager = svc;
+            _isBound = true;
+
             svc.OnJobStarted      += OnJobStartedForList;
             svc.OnJobProgress     += OnJobProgressForList;
             svc.OnJobReadyToClaim += OnJobReadyToClaimForList;
             svc.OnJobClaimed      += OnJobClaimedForList;
 
-            if (_plusButton != null) _plusButton.onClick.AddListener(OnPlusClicked);
-            if (_minusButton != null) _minusButton.onClick.AddListener(OnMinusClicked);
-            if (_craftButton != null) _craftButton.onClick.AddListener(OnCraftClicked);
+            AddButtonListener(_plusButton, OnPlusClicked);
+            AddButtonListener(_minusButton, OnMinusClicked);
+            AddButtonListener(_craftButton, OnCraftClicked);
 
             BindCategoryTabs();
             BindCategoryButtons();
@@ -152,18 +169,18 @@ namespace IdleDefenseSurvival.Controller
         private void BindCategoryTabs()
         {
             if (_equipmentTabButton != null)
-                _equipmentTabButton.onClick.AddListener(() => OnTabChanged(CategoryTab.Equipment));
+                AddButtonListener(_equipmentTabButton, () => OnTabChanged(CategoryTab.Equipment));
             if (_potionTabButton != null)
-                _potionTabButton.onClick.AddListener(() => OnTabChanged(CategoryTab.Potion));
+                AddButtonListener(_potionTabButton, () => OnTabChanged(CategoryTab.Potion));
             if (_petTabButton != null)
-                _petTabButton.onClick.AddListener(() => OnTabChanged(CategoryTab.Pet));
+                AddButtonListener(_petTabButton, () => OnTabChanged(CategoryTab.Pet));
         }
 
         private void BindCategoryButtons()
         {
             // Equipment All
             if (_categoryAllEquipmentButton != null)
-                _categoryAllEquipmentButton.onClick.AddListener(
+                AddButtonListener(_categoryAllEquipmentButton,
                     () => OnCategoryEquipmentFilterChanged(EquipmentType.None)
                 );
 
@@ -175,13 +192,13 @@ namespace IdleDefenseSurvival.Controller
                     var button = _categoryEquipmentButtons[i];
                     if (button == null) continue;
                     EquipmentType category = (EquipmentType)(i + 1);
-                    button.onClick.AddListener(() => OnCategoryEquipmentFilterChanged(category));
+                    AddButtonListener(button, () => OnCategoryEquipmentFilterChanged(category));
                 }
             }
 
             // Potion All
             if (_categoryAllPotionButton != null)
-                _categoryAllPotionButton.onClick.AddListener(
+                AddButtonListener(_categoryAllPotionButton,
                     () => OnCategoryPotionFilterChanged(PotionType.None)
                 );
 
@@ -193,9 +210,17 @@ namespace IdleDefenseSurvival.Controller
                     var button = _categoryPotionButtons[i];
                     if (button == null) continue;
                     PotionType category = (PotionType)(i + 1);
-                    button.onClick.AddListener(() => OnCategoryPotionFilterChanged(category));
+                    AddButtonListener(button, () => OnCategoryPotionFilterChanged(category));
                 }
             }
+        }
+
+        private void AddButtonListener(Button button, UnityAction listener)
+        {
+            if (button == null) return;
+
+            button.onClick.AddListener(listener);
+            _buttonListeners.Add((button, listener));
         }
 
         private void OnTabChanged(CategoryTab tab)
@@ -285,22 +310,31 @@ namespace IdleDefenseSurvival.Controller
 
         private void OnDisable()
         {
-            var svc = CraftingManager.Instance;
-            if (svc == null) return;
-            svc.OnJobStarted -= OnJobStartedForList;
-            svc.OnJobProgress -= OnJobProgressForList;
-            svc.OnJobReadyToClaim -= OnJobReadyToClaimForList;
-            svc.OnJobClaimed -= OnJobClaimedForList;
-
-            if (_plusButton != null) _plusButton.onClick.RemoveListener(OnPlusClicked);
-            if (_minusButton != null) _minusButton.onClick.RemoveListener(OnMinusClicked);
-            if (_craftButton != null) _craftButton.onClick.RemoveListener(OnCraftClicked);
-            if (_equipmentTabButton != null) _equipmentTabButton.onClick.RemoveAllListeners();
-            if (_potionTabButton != null) _potionTabButton.onClick.RemoveAllListeners();
+            Unbind();
 
             ClearRecipeEntries();
             ClearMaterialRows();
             ClearJobEntries();
+        }
+
+        private void Unbind()
+        {
+            if (_boundCraftingManager != null)
+            {
+                _boundCraftingManager.OnJobStarted -= OnJobStartedForList;
+                _boundCraftingManager.OnJobProgress -= OnJobProgressForList;
+                _boundCraftingManager.OnJobReadyToClaim -= OnJobReadyToClaimForList;
+                _boundCraftingManager.OnJobClaimed -= OnJobClaimedForList;
+                _boundCraftingManager = null;
+            }
+
+            foreach (var binding in _buttonListeners)
+            {
+                if (binding.button != null)
+                    binding.button.onClick.RemoveListener(binding.listener);
+            }
+            _buttonListeners.Clear();
+            _isBound = false;
         }
 
         private void ValidateReferences()

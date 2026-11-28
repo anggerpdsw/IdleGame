@@ -158,25 +158,34 @@ namespace IdleDefenseSurvival.Crafting
 
                 Debug.Log($"[CraftCompletionService] Total generated items={allItems.Count} (job.Count={jobCount})");
 
-                // Apply each reward with idempotency guard
-                bool allApplied = true;
-                var appliedItems = new List<InventoryItem>();
-
-                for (int i = 0; i < allItems.Count; i++)
+                // Preflight and apply the complete output batch. If capacity cannot fit
+                // every item, the job remains claimable and none of its outputs are added.
+                if (!_inventory.AddItemsAtomically(allItems))
                 {
-                    var item = allItems[i];
-                    string rewardOperationId = $"{jobId}#{i}";
+                    Failed?.Invoke(jobId, "Inventory cannot fit all craft rewards");
+                    Claimed?.Invoke(jobId, false);
+                    return;
+                }
 
-                    var applyResult = _inventory.ApplyReward(item, rewardOperationId);
-                    if (applyResult == ApplyResult.Failure)
+                // All rewards applied successfully — remove job from queue
+                bool removed = _queueService.RemoveJob(jobId);
+                if (!removed)
+                {
+                    Failed?.Invoke(jobId, "Craft job could not be removed after reward grant");
+                    Claimed?.Invoke(jobId, false);
+                    return;
+                }
+
+                _saveManager.PersistCurrentStateDurably();
+
+                // Progression notifications are post-commit bookkeeping. They must not
+                // turn a completed inventory grant back into a retryable claim.
+                var account = AccountManager.Instance;
+                if (account != null)
+                {
+                    foreach (var item in allItems)
                     {
-                        Debug.LogError($"[CraftCompletion] ApplyReward failed for {item.ItemId} (op={rewardOperationId})");
-                        allApplied = false;
-                    }
-                    else
-                    {
-                        var account = AccountManager.Instance;
-                        if (account != null)
+                        try
                         {
                             LevelType expType;
                             string desc;
@@ -186,7 +195,7 @@ namespace IdleDefenseSurvival.Crafting
                                 expType = LevelType.Alchemist;
                                 desc = $"Craft Potion: {item.GetRarity()} {item.ItemId}";
                             }
-                            else // Equipment, Material, dll
+                            else // Equipment, Material, etc.
                             {
                                 expType = LevelType.Blacksmith;
                                 desc = $"Craft Equipment: {item.GetRarity()} {item.GetEquipmentType()}";
@@ -194,26 +203,16 @@ namespace IdleDefenseSurvival.Crafting
 
                             account.AddExp((int)item.GetRarity(), expType, desc);
                         }
-
-                        appliedItems.Add(item);
+                        catch (Exception exception)
+                        {
+                            Debug.LogException(exception);
+                        }
                     }
                 }
 
-                if (!allApplied)
-                {
-                    // Some rewards failed to apply; job stays for retry
-                    Failed?.Invoke(jobId, "Partial reward application failure");
-                    Claimed?.Invoke(jobId, false);
-                    return;
-                }
-
-                // All rewards applied successfully — remove job from queue
-                bool removed = _queueService.RemoveJob(jobId);
-                if (removed) _saveManager.PersistCurrentStateDurably();
-
                 Claimed?.Invoke(jobId, true);
-                if (appliedItems.Count > 0)
-                    Result?.Invoke(jobId, job.RecipeId, appliedItems.ToArray());
+                if (allItems.Count > 0)
+                    Result?.Invoke(jobId, job.RecipeId, allItems.ToArray());
             }
             catch (Exception ex)
             {

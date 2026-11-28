@@ -2,7 +2,7 @@
 
 **Purpose:** Damage delivery, collision handling, special effects (bounce, stun, life steal).
 
-**Last Updated:** 2026-10-01
+**Last Updated:** 2026-11-28
 
 ---
 
@@ -28,9 +28,11 @@
 3. Collide with target
 4. Apply damage + effects
 5. Handle bounce (if any)
-6. Return to pool
+6. Return to pool when the shot is complete, the target dies or becomes inactive, or its lifetime expires
 
 **Pooling:** `Scripts/Manager/ProjectilePool.cs` — reuse instances, avoid Instantiate/Destroy spam.
+
+The projectile checks target availability during both physics and frame updates. This is important for enemies such as the Necromancer that are deactivated rather than destroyed: their `Transform` can remain non-null after death. Retargeting a bounce or pierce clears the previous target's death state. The Bullet prefab also returns any still-active projectile after its configured three-second lifetime.
 
 ---
 
@@ -419,18 +421,16 @@ Keep card chances/thresholds and the projectile's data-source units documented i
 
 ### Target dies mid-flight
 
-**Handle gracefully:**
+**Handle gracefully:** return it to the pool if the target is destroyed, disabled, or reported dead. Do not continue toward a stale target position.
 
 ```csharp
-void Update()
+void FixedUpdate()
 {
-    if (_target == null)
+    if (_target == null || !_target.gameObject.activeInHierarchy || _isEnemyDied)
     {
-        ReturnToPool();  // target destroyed
+        ReturnToPool();
         return;
     }
-    
-    // Continue movement
 }
 ```
 
@@ -516,3 +516,4 @@ if (nextTarget == null)
 | Date | Change | Reason |
 |------|--------|--------|
 | 2026-09-16 | Initial design doc | Documentation refactor |
+| 2026-11-28 | Return dead/inactive-target shots to pool and cap projectile lifetime | Prevent stale-target projectiles from stopping and accumulating |

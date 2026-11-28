@@ -59,6 +59,19 @@ namespace IdleDefenseSurvival.Enemy
         private bool _isRegenerating;
         private const float REGEN_HP_THRESHOLD = 0.90f;
 
+        // Charge behavior (Ravager)
+        private bool _hasChargeBehavior;
+        private float _chargeWindupDuration;
+        private bool _isChargingUp;
+        private float _chargeWindupEndTime;
+        private float _chargeDuration;
+        private float _chargeSpeedMultiplier;
+        private bool _isCharging;
+        private float _chargeEndTime;
+        private Vector2 _chargeDirection;
+        private float _nextChargeTime;
+        private bool _hasHitPlayerDuringCharge;
+
         private SaveManager _saveManager;
         private WaveManager _waveManager;
         private EconomyManager _economyManager;
@@ -201,6 +214,9 @@ namespace IdleDefenseSurvival.Enemy
             // Attack logic: jika dalam attack range, mulai attack dengan cooldown
             if (IsInAttackRange())
             {
+                if (_hasChargeBehavior && (_isChargingUp || _isCharging))
+                    return;
+
                 _attackTimer -= Time.deltaTime;
                 if (_attackTimer <= 0f)
                 {
@@ -218,13 +234,69 @@ namespace IdleDefenseSurvival.Enemy
         private void FixedUpdate()
         {
             if (_player == null) return;
-            if (Time.time < _stuntEndTime) return;
+            if (Time.time < _stuntEndTime)
+            {
+                if (_isChargingUp)
+                {
+                    _isChargingUp = false;
+                    _nextChargeTime = Mathf.Max(_nextChargeTime, _stuntEndTime);
+                }
 
-            // Throttle FixedUpdate for distant enemies (same intervals as Update)
-            if (!ShouldFixedUpdate()) return;
+                return;
+            }
 
             // Update spatial grid cell
             UpdateCell();
+
+            // Charge behavior (Ravager)
+            if (_hasChargeBehavior)
+            {
+                float currentTime = Time.time;
+
+                if (_isCharging && currentTime >= _chargeEndTime)
+                {
+                    _isCharging = false;
+                    _rb.linearVelocity = Vector2.zero;
+                    _nextChargeTime = currentTime + (EnemyData?.chargeCooldown ?? 0f);
+                }
+
+                if (_isChargingUp && currentTime >= _chargeWindupEndTime)
+                {
+                    _isChargingUp = false;
+                    _isCharging = true;
+                    _chargeEndTime = currentTime + _chargeDuration;
+                    _hasHitPlayerDuringCharge = false;
+                }
+
+                if (_isCharging)
+                {
+                    _rb.linearVelocity = _chargeDirection * (_moveSpeed * _chargeSpeedMultiplier);
+                    FaceChargeDirection();
+                    return;
+                }
+
+                if (_isChargingUp)
+                {
+                    _rb.linearVelocity = Vector2.zero;
+                    FaceChargeDirection();
+                    return;
+                }
+
+                if (currentTime >= _nextChargeTime && IsInAttackRange())
+                {
+                    BeginChargeWindup(currentTime);
+                    return;
+                }
+
+                if (!ShouldFixedUpdate()) return;
+
+                ApplyMovement();
+                UpdateFacing();
+                return;
+            }
+
+            // Throttle FixedUpdate for distant enemies (non-charge only)
+            if (!ShouldFixedUpdate()) return;
 
             // Regeneration behavior:
             // - HP < 90% + player in range → flee (move away)
@@ -252,6 +324,55 @@ namespace IdleDefenseSurvival.Enemy
             }
 
             UpdateFacing();
+        }
+
+        private void BeginChargeWindup(float currentTime)
+        {
+            Vector2 toPlayer = (Vector2)_player.position - _rb.position;
+            _chargeDirection = toPlayer.sqrMagnitude > 0.0001f
+                ? toPlayer.normalized
+                : (_spriteRenderer != null && _spriteRenderer.flipX ? Vector2.left : Vector2.right);
+            _isChargingUp = true;
+            _chargeWindupEndTime = currentTime + _chargeWindupDuration;
+            _rb.linearVelocity = Vector2.zero;
+            FaceChargeDirection();
+        }
+
+        private void FaceChargeDirection()
+        {
+            if (_spriteRenderer != null && Mathf.Abs(_chargeDirection.x) > 0.01f)
+                _spriteRenderer.flipX = _chargeDirection.x < 0f;
+        }
+
+        private void OnCollisionEnter2D(Collision2D collision)
+        {
+            TryDamagePlayerDuringCharge(collision);
+        }
+
+        private void OnCollisionStay2D(Collision2D collision)
+        {
+            TryDamagePlayerDuringCharge(collision);
+        }
+
+        private void TryDamagePlayerDuringCharge(Collision2D collision)
+        {
+            if (!_hasChargeBehavior || !_isCharging || _hasHitPlayerDuringCharge || _playerComponent == null)
+                return;
+
+            Transform hitTransform = collision.gameObject.transform;
+            if (hitTransform != _playerComponent.transform &&
+                !hitTransform.IsChildOf(_playerComponent.transform))
+                return;
+
+            _hasHitPlayerDuringCharge = true;
+            var damageData = new DamageData(_damage, DamageType.Normal, CriticalType.None, _enemyId)
+            {
+                Element = _element
+            };
+            float actualDamage = _playerComponent.TakeDamage(damageData);
+            if (actualDamage > 0f)
+                EnemyEffectProcessor.ProcessOnHit(this, _playerComponent);
+            EnemyEffectProcessor.ProcessVampiricLifeSteal(this, actualDamage);
         }
 
         /// <summary>
@@ -429,6 +550,19 @@ namespace IdleDefenseSurvival.Enemy
                     if (_hasRegenerationAura) break;
                 }
             }
+
+            // Charge behavior (Ravager)
+            _hasChargeBehavior = data.HasCharge;
+            _chargeWindupDuration = Mathf.Max(0f, data.chargeWindupDuration);
+            _chargeDuration = data.chargeDuration;
+            _chargeSpeedMultiplier = data.chargeSpeedMultiplier;
+            _isChargingUp = false;
+            _chargeWindupEndTime = 0f;
+            _isCharging = false;
+            _chargeEndTime = 0f;
+            _chargeDirection = Vector2.zero;
+            _nextChargeTime = 0f; // Ready to charge immediately on spawn
+            _hasHitPlayerDuringCharge = false;
 
             // Refresh aura visuals via component if exists
             if (TryGetComponent<EnemyAuraVisualController>(out var auraVisual))
@@ -892,8 +1026,6 @@ namespace IdleDefenseSurvival.Enemy
                 projectile.InitializeFromEnemy(_player.transform, this);
             }
 
-            // Process OnHit effects after successful attack
-            EnemyEffectProcessor.ProcessOnHit(this, _playerComponent);
         }
 
 #if UNITY_EDITOR

@@ -81,11 +81,30 @@ namespace IdleDefenseSurvival.Data
         public bool IsSummonedByNecromancer = false;
 
         // ------------------------------------------------------------
+        // Charge behavior (for Ravager)
+        // ------------------------------------------------------------
+        [Tooltip("Wind-up duration before the charge begins. 0 = no wind-up.")]
+        public float chargeWindupDuration = 1f;
+
+        [Tooltip("Duration of charge in seconds. 0 = no charge behavior.")]
+        public float chargeDuration = 0f;
+
+        [Tooltip("Speed multiplier during charge (e.g., 3.0 = 3x base moveSpeed).")]
+        public float chargeSpeedMultiplier = 1f;
+
+        // ------------------------------------------------------------
+        // Charge cooldown (seconds) – wait time between successive charges.
+        // ------------------------------------------------------------
+        [Tooltip("Cooldown between charges in seconds. 0 = no cooldown (charge repeats immediately).")]
+        public float chargeCooldown = 0f;
+
+        // ------------------------------------------------------------
         // Derived properties (data-driven from JSON type field)
         // ------------------------------------------------------------
         public bool IsElite => enemyType == EnemyType.IsElite;
         public bool IsBoss => enemyType == EnemyType.IsBoss;
         public bool IsSpecial => enemyType == EnemyType.IsSpecial;
+        public bool HasCharge => chargeDuration > 0f && chargeSpeedMultiplier > 1f;
     }
 
     /// <summary>

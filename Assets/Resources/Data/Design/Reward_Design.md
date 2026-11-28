@@ -143,10 +143,12 @@ ExpReward = BaseExp × WaveMultiplier
 
 **Mission completion** (see `Mission_Design.md`):
 - Currency (gold/gem/meat)
-- Items
-- EXP
+- Optional item (`itemId` + `itemCount`)
 
-**Granted via:** `MissionService.ClaimMission()` → `RewardManager.Show()` or direct grant
+**Granted via:** `MissionService.ClaimMission()` → `RewardManager.ShowMissionRewards()` or
+the same synchronous transaction when the popup service is unavailable. Item, currency,
+mission claim status, and cooldown are persisted together in one `SaveData` snapshot.
+Failed item-capacity or currency validation leaves the mission unclaimed.
 
 ---
 
@@ -206,20 +208,10 @@ public void GrantReward(RewardData reward, string reason)
 
 **Use for:** Major rewards (wave completion, daily claim, mission claim)
 
-**Flow:**
-```csharp
-RewardManager.Show(List<RewardData> rewards, Action onClose)
-{
-    // 1. Pause game (optional)
-    // 2. Show popup UI
-    // 3. Display all rewards in grid
-    // 4. Player clicks "Claim" or "OK"
-    // 5. Grant all rewards
-    // 6. Close popup
-    // 7. Call onClose callback
-    // 8. Resume game
-}
-```
+**Flow:** The popup displays rewards, then invokes its claim operation before closing.
+The operation returns success/failure; on failure the popup reports the failure and
+closes without invoking the completion callback. Mission claims use the atomic path
+above. Other reward sources continue to use their existing domain grant owners.
 
 **Visual:** Full-screen overlay with reward icons, quantities, "Claim All" button.
 

@@ -62,8 +62,16 @@ namespace IdleDefenseSurvival.Inventory
         /// <summary>Adds an item to inventory. Returns the instance ID of added item or empty if failed.</summary>
         string AddItem(string itemId, int quantity = 1);
 
+        /// <summary>Adds an item definition and quantity atomically, or adds none.</summary>
+        bool AddItemAtomically(string itemId, int quantity);
+
         /// <summary>Adds a specific inventory item instance.</summary>
         bool AddItemInstance(InventoryItem item);
+
+        /// <summary>
+        /// Adds all supplied item instances or adds none when inventory capacity is insufficient.
+        /// </summary>
+        bool AddItemsAtomically(IReadOnlyList<InventoryItem> items);
 
         /// <summary>Removes an item by instance ID. Returns quantity actually removed.</summary>
         int RemoveItem(string instanceId, int quantity = 1);
@@ -335,7 +343,7 @@ public class InventorySaveData
 /// A single inventory stack/instance as persisted. Slot position is explicit; category is derived.
 /// Equipment fields are nullable: only equipment (unique instances) sets them;
 /// stackables persist identity + quantity + flags only (missing = default on load).
-/// InstanceId: equipment only. Stackables use Key = ItemId + StackId ('a'..'z', null for default).
+/// InstanceId: equipment only. Stackables use Key = ItemId + StackId (null for the canonical stack).
 /// </summary>
 [Serializable]
 public class InventoryItemData

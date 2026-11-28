@@ -20,40 +20,82 @@ namespace IdleDefenseSurvival.UI.Event
         [SerializeField] private TextMeshProUGUI _currencyText;
 
         private IEventService _eventService;
+        private bool _isSubscribed;
 
         private void Awake()
         {
             if (_hudRoot != null) _hudRoot.SetActive(false);
         }
 
-        private void Start()
-        {
-            _eventService = ServiceLocator.EventService;
-
-            // Sync awal jika event sudah aktif sebelum HUD ready
-            if (_eventService != null && _eventService.IsEventActive())
-            {
-                if (_hudRoot != null) _hudRoot.SetActive(true);
-                UpdateThreat(_eventService.CurrentThreat);
-            }
-        }
-
         private void OnEnable()
         {
-            _eventService ??= ServiceLocator.EventService;
-            if (_eventService == null) return;
+            Bind();
+        }
 
-            _eventService.OnEventStarted += HandleEventStarted;
-            _eventService.OnEventEnded += HandleEventEnded;
-            _eventService.OnThreatChanged += HandleThreatChanged;
+        private void Start()
+        {
+            // Retry after all scene Awake calls, while keeping re-enable sync in OnEnable.
+            Bind();
         }
 
         private void OnDisable()
         {
-            if (_eventService == null) return;
-            _eventService.OnEventStarted -= HandleEventStarted;
-            _eventService.OnEventEnded -= HandleEventEnded;
-            _eventService.OnThreatChanged -= HandleThreatChanged;
+            Unbind();
+        }
+
+        private void Bind()
+        {
+            var service = ServiceLocator.EventService;
+            if (service == null)
+            {
+                if (_hudRoot != null) _hudRoot.SetActive(false);
+                return;
+            }
+
+            if (!_isSubscribed || _eventService != service)
+            {
+                Unbind();
+                _eventService = service;
+                _eventService.OnEventStarted += HandleEventStarted;
+                _eventService.OnEventEnded += HandleEventEnded;
+                _eventService.OnThreatChanged += HandleThreatChanged;
+                _isSubscribed = true;
+            }
+
+            SyncEventState();
+        }
+
+        private void Unbind()
+        {
+            if (_eventService != null && _isSubscribed)
+            {
+                _eventService.OnEventStarted -= HandleEventStarted;
+                _eventService.OnEventEnded -= HandleEventEnded;
+                _eventService.OnThreatChanged -= HandleThreatChanged;
+            }
+
+            _eventService = null;
+            _isSubscribed = false;
+        }
+
+        private void SyncEventState()
+        {
+            if (_eventService == null || !_eventService.IsEventActive())
+            {
+                if (_hudRoot != null) _hudRoot.SetActive(false);
+                return;
+            }
+
+            var evt = _eventService.GetActiveEvent();
+            if (evt == null)
+            {
+                if (_hudRoot != null) _hudRoot.SetActive(false);
+                return;
+            }
+
+            if (_hudRoot != null) _hudRoot.SetActive(true);
+            if (_eventNameText != null) _eventNameText.text = evt.displayName;
+            UpdateThreat(_eventService.CurrentThreat);
         }
 
         private void Update()

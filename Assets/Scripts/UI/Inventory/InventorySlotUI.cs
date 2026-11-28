@@ -149,7 +149,7 @@ namespace IdleDefenseSurvival.UI.Inventory
             if (eventData.button == PointerEventData.InputButton.Right)
             {
                 // Right click - context menu
-                _parentUI?.ShowContextMenu(_currentItem, _slotIndex);
+                _parentUI?.ShowContextMenu(_currentItem, _inventoryIndex);
             }
             else if (eventData.clickCount == 2)
             {
@@ -161,11 +161,11 @@ namespace IdleDefenseSurvival.UI.Inventory
                 // Single click - show in info panel
                 if (_parentUI != null)
                 {
-                    _parentUI.SelectItem(_currentItem, _slotIndex);
+                    _parentUI.SelectItem(_currentItem, _inventoryIndex);
                 }
                 else
                 {
-                    OnSingleClickCallback?.Invoke(_currentItem, _slotIndex);
+                    OnSingleClickCallback?.Invoke(_currentItem, _inventoryIndex);
                 }
             }
         }
@@ -180,7 +180,7 @@ namespace IdleDefenseSurvival.UI.Inventory
                 // Quick equip - use callback if available (Upgrade scene), fallback to direct equip
                 if (OnDoubleClickCallback != null)
                 {
-                    OnDoubleClickCallback?.Invoke(_currentItem, _slotIndex);
+                    OnDoubleClickCallback?.Invoke(_currentItem, _inventoryIndex);
                 }
                 else
                 {

@@ -367,18 +367,119 @@ namespace IdleDefenseSurvival.Mission
             var m = GetMission(id);
             if (m == null || m.status != MissionStatus.Completed || m.rewardClaimed) return false;
 
-            m.status = MissionStatus.Claimed; m.rewardClaimed = true;
-            m.cooldownUntil = DateTimeOffset.Now.AddMinutes(GetClaimCooldown(m)).ToString("o");
-
             var rewardList = ToRewardData(m.reward);
+            var claimState = new MissionClaimTransactionState();
+            Func<bool> applyClaim = () => ApplyMissionClaim(m, claimState);
+            Action rollbackClaim = () => RollbackMissionClaim(m, claimState);
             if (rewardList.Count > 0 && RewardManager.Instance != null)
-                RewardManager.Instance.Show(rewardList, () => { GiveReward(m.reward); NotifyClaimed(m); });
-            else
             {
-                GiveReward(m.reward);
-                NotifyClaimed(m);
+                RewardManager.Instance.ShowMissionRewards(
+                    rewardList,
+                    applyClaim,
+                    rollbackClaim,
+                    () => NotifyClaimed(m));
+                return true;
             }
+
+            bool persisted = RewardManager.TryGrantRewardsAtomically(
+                rewardList,
+                applyClaim,
+                rollbackClaim,
+                out bool applied);
+
+            if (!applied)
+            {
+                Debug.LogError($"[MissionService] Could not apply rewards for mission '{m.missionId}'.");
+                return false;
+            }
+
+            if (!persisted)
+                SaveManager.Instance?.SaveAll();
+
+            NotifyClaimed(m);
             return true;
+        }
+
+        private sealed class MissionClaimTransactionState
+        {
+            public MissionStatus PreviousStatus;
+            public bool PreviousRewardClaimed;
+            public string PreviousCooldown;
+            public bool StateChanged;
+            public bool ItemAdded;
+            public Inventory.InventoryService Inventory;
+        }
+
+        private bool ApplyMissionClaim(MissionInstance mission, MissionClaimTransactionState state)
+        {
+            if (mission == null || mission.status != MissionStatus.Completed || mission.rewardClaimed)
+                return false;
+
+            bool hasItemReward =
+                !string.IsNullOrEmpty(mission.reward?.itemId) &&
+                mission.reward.itemCount > 0;
+            state.Inventory = null;
+            if (hasItemReward)
+            {
+                state.Inventory = Inventory.InventoryService.Instance;
+                if (state.Inventory == null)
+                {
+                    Debug.LogError(
+                        $"[MissionService] Cannot claim item '{mission.reward.itemId}': InventoryService is unavailable.");
+                    return false;
+                }
+            }
+
+            state.PreviousStatus = mission.status;
+            state.PreviousRewardClaimed = mission.rewardClaimed;
+            state.PreviousCooldown = mission.cooldownUntil;
+            state.StateChanged = true;
+            mission.status = MissionStatus.Claimed;
+            mission.rewardClaimed = true;
+            mission.cooldownUntil = DateTimeOffset.Now.AddMinutes(GetClaimCooldown(mission)).ToString("o");
+
+            if (hasItemReward &&
+                !state.Inventory.AddItemAtomically(mission.reward.itemId, mission.reward.itemCount))
+            {
+                RestoreMissionClaimState(mission, state);
+                state.StateChanged = false;
+                state.Inventory = null;
+                return false;
+            }
+
+            state.ItemAdded = hasItemReward;
+            return true;
+        }
+
+        private void RollbackMissionClaim(MissionInstance mission, MissionClaimTransactionState state)
+        {
+            if (state.ItemAdded && state.Inventory != null)
+            {
+                int removed = state.Inventory.RemoveItemById(
+                    mission.reward.itemId,
+                    mission.reward.itemCount);
+                if (removed != mission.reward.itemCount)
+                {
+                    Debug.LogError(
+                        $"[MissionService] Could not fully roll back mission item '{mission.reward.itemId}': " +
+                        $"removed {removed} of {mission.reward.itemCount}.");
+                }
+            }
+
+            state.ItemAdded = false;
+            state.Inventory = null;
+            if (state.StateChanged)
+                RestoreMissionClaimState(mission, state);
+            state.StateChanged = false;
+        }
+
+        private static void RestoreMissionClaimState(
+            MissionInstance mission,
+            MissionClaimTransactionState state)
+        {
+            mission.status = state.PreviousStatus;
+            mission.rewardClaimed = state.PreviousRewardClaimed;
+            mission.cooldownUntil = state.PreviousCooldown;
         }
 
         private void NotifyClaimed(MissionInstance m)
@@ -408,20 +509,6 @@ namespace IdleDefenseSurvival.Mission
 
         private int GetClaimCooldown(MissionInstance m) => GetTemplate(m.missionId)?.claimCooldownMinutes ?? 30;
         private int GetCancelCooldown(MissionInstance m) => GetTemplate(m.missionId)?.cancelCooldownMinutes ?? 15;
-
-        private void GiveReward(MissionReward r)
-        {
-            var econ = ServiceLocator.EconomyService;
-            if (econ == null) return;
-            if (r.gold > 0) econ.AddCurrency(CurrencyType.Gold, r.gold, "MissionReward");
-            if (r.gem > 0) econ.AddCurrency(CurrencyType.Gem, r.gem, "MissionReward");
-            if (r.meat > 0) econ.AddCurrency(CurrencyType.Meat, r.meat, "MissionReward");
-            if (!string.IsNullOrEmpty(r.itemId) && r.itemCount > 0)
-            {
-                var inv = Inventory.InventoryService.Instance;
-                if (inv != null) inv.AddItem(r.itemId, r.itemCount);
-            }
-        }
 
         public void RefreshMissions()
         {

@@ -18,7 +18,7 @@ namespace IdleDefenseSurvival.Equipment
         private readonly EquipmentModifierService _modifiers;
         private readonly EquipmentEventDispatcher _events;
 
-        private readonly Dictionary<string, List<IEquipmentEffect>> _activeTierEffects = new();
+        private readonly Dictionary<string, Dictionary<SetBonusTier, List<IEquipmentEffect>>> _activeTierEffects = new();
 
         public EquipmentSetBonusService(IEquipmentRepository repo, EquipmentModifierService modifiers, EquipmentEventDispatcher events)
         {
@@ -71,7 +71,16 @@ namespace IdleDefenseSurvival.Equipment
                     _repo.AddActiveEffect(effect);
                     created.Add(effect);
                 }
-                if (created.Count > 0) _activeTierEffects[setData.SetId] = created;
+                if (created.Count > 0)
+                {
+                    if (!_activeTierEffects.TryGetValue(setData.SetId, out var effectsByTier))
+                    {
+                        effectsByTier = new Dictionary<SetBonusTier, List<IEquipmentEffect>>();
+                        _activeTierEffects.Add(setData.SetId, effectsByTier);
+                    }
+
+                    effectsByTier[tier] = created;
+                }
             }
         }
 
@@ -79,14 +88,18 @@ namespace IdleDefenseSurvival.Equipment
         {
             _modifiers.RemoveSetTier(setData, tier);
 
-            if (_activeTierEffects.TryGetValue(setData.SetId, out var effects))
+            if (_activeTierEffects.TryGetValue(setData.SetId, out var effectsByTier) &&
+                effectsByTier.TryGetValue(tier, out var effects))
             {
                 foreach (var effect in effects)
                 {
                     effect.OnDeactivate(new EquipmentContext());
                     _repo.RemoveActiveEffect(effect);
                 }
-                _activeTierEffects.Remove(setData.SetId);
+
+                effectsByTier.Remove(tier);
+                if (effectsByTier.Count == 0)
+                    _activeTierEffects.Remove(setData.SetId);
             }
         }
 
@@ -121,12 +134,15 @@ namespace IdleDefenseSurvival.Equipment
 
         public void Clear()
         {
-            foreach (var effects in _activeTierEffects.Values)
+            foreach (var effectsByTier in _activeTierEffects.Values)
             {
-                foreach (var effect in effects)
+                foreach (var effects in effectsByTier.Values)
                 {
-                    effect.OnDeactivate(new EquipmentContext());
-                    _repo.RemoveActiveEffect(effect);
+                    foreach (var effect in effects)
+                    {
+                        effect.OnDeactivate(new EquipmentContext());
+                        _repo.RemoveActiveEffect(effect);
+                    }
                 }
             }
             _activeTierEffects.Clear();

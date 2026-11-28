@@ -127,6 +127,8 @@ Legendary+ only. Progression = gameplay complexity, not damage:
 
 Rules: passives live in the existing effect registry (SpecialEffectEntry / PassiveSkillEntry), one per item, no stacking same-id passives, all condition-based (no passive that is "just a bigger number"). Design ceiling: a player runs 11 items → 11 passive interactions max; keep each readable in one line of tooltip.
 
+Runtime lifecycle: `EquipmentService` is the single frame-loop owner for active item and set effects; it delegates ticks to `EquipmentEffectService.UpdateEffects`. Effects returning `false` are deactivated and removed. Trigger dispatch remains a separate path through `TriggerEffects`.
+
 ---
 
 ## 7. Set Bonus Progression
@@ -138,6 +140,7 @@ Sets exist to reward **cohesion**, not to beat raw stats:
 - Full-set (11): one strong passive + visual aura.
 - Mixing sets: 2+2 is viable but never beats 4-of-a-kind at the same rarity — because the 4-piece tier carries the mechanic, not the numbers.
 - Set items are the one place secondary stats may exceed budget slightly — the set is the tax you pay for them.
+- Set special-effect instances are owned per active tier, so removing one tier does not remove another still-active tier.
 
 ---
 
@@ -274,6 +277,7 @@ The rule: **every expansion converts to attributes or consumes them — never by
 - Affix pipeline: `dataItems.json → Affixes` → `ItemDatabase.AllAffixes` → `AffixGenerator.GenerateAffixes` (CustomData `["Affixes"]`) → `CreateStatModifiers` (`ModifierSource.Equipment`). Same for `["SecondaryStats"]` (the generation-rolled secondaries from `StatRollService`). Both survive save/load via `CustomDataConverter`.
 - `MaxSockets` on `ItemData` + `SocketConfigData` gates rarity socket counts — enforce in `ItemGenerator` (rarity → socket count), not per-item hand-authoring.
 - Passive tiers map to existing `SpecialEffectEntry` / `PassiveSkillEntry` / `EffectFactory`.
+- Equipment level-up routes retain their own currency/material rules but share `UpgradeManager.RefreshEquipmentStats` after changing the item level. This keeps per-level secondary attributes, equipped modifiers, and player stat refresh in sync.
 - Auto-equip scoring (#10) replaces the current simple sum in `EquipmentAutoEquipService` — attributes ×4 weight, secondaries ×1, plus socket/passive/set terms.
 - JSON rarity ladder: store `RarityMechanicConfig` (SocketCount/SecondaryCount/PassiveTier per rarity) in `dataItems.json` so tuning a rarity never touches code.
 

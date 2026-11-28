@@ -204,15 +204,15 @@ namespace IdleDefenseSurvival.UI.Inventory
         /// <summary>
         /// Single click on a slot: show item details in the info panel.
         /// </summary>
-        public void SelectItem(InventoryItem item, int slotIndex)
+        public void SelectItem(InventoryItem item, int inventoryIndex)
         {
             if (item == null) return;
             // Tampilkan detail item
             _infoPanel?.ShowItem(item);
             if (!item.IsNew) return;
             // Item sudah dilihat oleh player
-            if (item.IsNew) InventoryService.Instance?.MarkAsSeenAtSlot(slotIndex);
-            UpdateNewIndicator(slotIndex, false);
+            if (item.IsNew) InventoryService.Instance?.MarkAsSeenAtSlot(inventoryIndex);
+            UpdateNewIndicator(inventoryIndex, false);
         }
 
         public void UpdateNewIndicator(int inventoryIndex, bool isNew)
@@ -314,7 +314,7 @@ namespace IdleDefenseSurvival.UI.Inventory
             }
         }
 
-        public void ShowContextMenu(InventoryItem item, int slotIndex)
+        public void ShowContextMenu(InventoryItem item, int inventoryIndex)
         {
             // TODO: Show context menu with options:
             // Equip, Use, Split, Sell, Destroy, Lock/Unlock, Favorite/Unfavorite, Info

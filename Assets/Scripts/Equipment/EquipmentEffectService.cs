@@ -116,6 +116,52 @@ namespace IdleDefenseSurvival.Equipment
             }
         }
 
+        /// <summary>
+        /// Advances active item and set effects. EquipmentService is the single
+        /// frame-loop owner; this service owns effect dispatch and lifecycle.
+        /// </summary>
+        public void UpdateEffects(float deltaTime)
+        {
+            var effects = _repo.ActiveEffects;
+            if (effects == null || effects.Count == 0) return;
+
+            var context = new EquipmentContext
+            {
+                EquipmentService = EquipmentService.Instance,
+                InventoryService = InventoryService.Instance,
+                Player = Player.Player.Instance,
+                CurrentTime = Time.time
+            };
+
+            for (int i = effects.Count - 1; i >= 0; i--)
+            {
+                var effect = effects[i];
+                bool shouldRemainActive;
+                try
+                {
+                    shouldRemainActive = effect.OnUpdate(context, deltaTime);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[EquipmentEffectService] Effect {effect.EffectType} update error: {e.Message}");
+                    continue;
+                }
+
+                if (shouldRemainActive) continue;
+
+                try
+                {
+                    effect.OnDeactivate(context);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogError($"[EquipmentEffectService] Effect {effect.EffectType} deactivation error: {e.Message}");
+                }
+
+                _repo.RemoveActiveEffect(effect);
+            }
+        }
+
         public void DeactivateItemEffects(InventoryItem item, EquipmentType slot)
         {
             for (int i = _repo.ActiveEffects.Count - 1; i >= 0; i--)

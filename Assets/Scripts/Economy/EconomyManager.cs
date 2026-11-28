@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using IdleDefenseSurvival.Core.Interfaces;
 using IdleDefenseSurvival.Manager;
 using IdleDefenseSurvival.Mission;
@@ -117,6 +118,92 @@ namespace IdleDefenseSurvival.Economy
             if (!string.IsNullOrEmpty(reason) && _debug)
             {
                 Debug.Log($"[Economy] +{amount} {type} from {reason} (Total: {newAmount})");
+            }
+        }
+
+        /// <summary>
+        /// Adds multiple currencies after validating every balance, then publishes
+        /// side effects only after all balances have been updated.
+        /// </summary>
+        public bool TryAddCurrencyBatch(
+            IReadOnlyDictionary<CurrencyType, long> amounts,
+            string reason = "")
+        {
+            if (amounts == null) return false;
+
+            var changes = new List<CurrencyBatchChange>(amounts.Count);
+            foreach (var entry in amounts)
+            {
+                if (!Enum.IsDefined(typeof(CurrencyType), entry.Key) || entry.Value < 0)
+                    return false;
+                if (entry.Value == 0) continue;
+
+                long oldAmount = _currency.Get(entry.Key);
+                if (entry.Value > long.MaxValue - oldAmount)
+                    return false;
+
+                changes.Add(new CurrencyBatchChange(
+                    entry.Key,
+                    entry.Value,
+                    oldAmount,
+                    oldAmount + entry.Value));
+            }
+
+            foreach (var change in changes)
+                _currency.Set(change.Type, change.NewAmount);
+
+            foreach (var change in changes)
+            {
+                try
+                {
+                    SaveManager.Instance?.AddEarn(change.Type, change.Amount);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogError($"[Economy] Failed to record {change.Type} earnings: {exception.Message}");
+                }
+
+                try
+                {
+                    MissionService.Instance?.UpdateProgress(
+                        MissionEventType.CurrencyEarned,
+                        change.Type.ToString(),
+                        change.Amount);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogError($"[Economy] Failed to update currency mission progress for {change.Type}: {exception.Message}");
+                }
+
+                try
+                {
+                    RaiseCurrencyChanged(change.Type, change.OldAmount, change.NewAmount);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogError($"[Economy] Currency change subscriber failed for {change.Type}: {exception.Message}");
+                }
+
+                if (_debug && !string.IsNullOrEmpty(reason))
+                    Debug.Log($"[Economy] +{change.Amount} {change.Type} from {reason} (Total: {change.NewAmount})");
+            }
+
+            return true;
+        }
+
+        private readonly struct CurrencyBatchChange
+        {
+            public readonly CurrencyType Type;
+            public readonly long Amount;
+            public readonly long OldAmount;
+            public readonly long NewAmount;
+
+            public CurrencyBatchChange(CurrencyType type, long amount, long oldAmount, long newAmount)
+            {
+                Type = type;
+                Amount = amount;
+                OldAmount = oldAmount;
+                NewAmount = newAmount;
             }
         }
 

@@ -2447,6 +2447,40 @@
       ]
     },
     {
+      "id": "Ravager",
+      "role": "Beast",
+      "enemyType": "IsSpecial",
+      "prefabName": "Basic",
+      "attackRange": 2.5,
+      "attackSpeed": 1.2,
+      "damage": 15,
+      "health": 80.0,
+      "moveSpeed": 0.712,
+      "spawnWeight": 1.0,
+      "evasion": 30.0,
+      "element": "Fire",
+      "exp": 35,
+      "chargeWindupDuration": 1.0,
+      "chargeDuration": 2.0,
+      "chargeSpeedMultiplier": 8.0,
+      "chargeCooldown": 3.0,
+      "dropItems": [{
+          "ItemId": "coal",
+          "MinCount": 2,
+          "MaxCount": 3,
+          "Weight": 0.6,
+          "MinTier": 1
+        },
+        {
+          "ItemId": "devilwood",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.2,
+          "MinTier": 1
+        }
+      ]
+    },
+    {
       "id": "Vampire",
       "role": "Beast",
       "enemyType": "IsSpecial",

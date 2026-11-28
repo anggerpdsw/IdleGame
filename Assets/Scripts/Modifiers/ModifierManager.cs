@@ -77,6 +77,8 @@ namespace IdleDefenseSurvival.Manager
         /// Temporary buffer.
         /// </summary>
         private readonly List<string> _removeBuffer = new(8);
+        private const float ExpiryCleanupInterval = 0.1f;
+        private float _expiryCleanupTimer;
 
         public event Action OnModifierChanged;
 
@@ -93,6 +95,15 @@ namespace IdleDefenseSurvival.Manager
         }
 
         #endregion
+
+        private void Update()
+        {
+            _expiryCleanupTimer += Time.unscaledDeltaTime;
+            if (_expiryCleanupTimer < ExpiryCleanupInterval) return;
+
+            _expiryCleanupTimer = 0f;
+            CleanupExpired(includeUtcExpirations: false);
+        }
         
         #region Public API
 
@@ -284,7 +295,9 @@ namespace IdleDefenseSurvival.Manager
         /// </summary>
         public bool HasSource(ModifierSource source) => _sources.ContainsKey(source);
                 
-        public void CleanupExpired()
+        public void CleanupExpired() => CleanupExpired(includeUtcExpirations: true);
+
+        private void CleanupExpired(bool includeUtcExpirations)
         {
             if (_modifierLookup.Count == 0) return;
             _removeBuffer.Clear();
@@ -302,7 +315,9 @@ namespace IdleDefenseSurvival.Manager
                     continue;
                 }
                 // LEGACY: UTC path
-                if (modifier.ExpireUtc.HasValue && modifier.ExpireUtc.Value <= utcNow)
+                if (includeUtcExpirations &&
+                    modifier.ExpireUtc.HasValue &&
+                    modifier.ExpireUtc.Value <= utcNow)
                     _removeBuffer.Add(pair.Key);
             }
 
@@ -376,13 +391,17 @@ namespace IdleDefenseSurvival.Manager
             }
 
             DateTime now = DateTime.UtcNow;
+            float unityNow = Time.time;
 
             foreach (var modifier in modifiers.Values)
             {
-                if (!modifier.Permanent &&
-                    modifier.ExpireUtc.HasValue &&
-                    modifier.ExpireUtc.Value <= now)
-                    continue;
+                if (!modifier.Permanent)
+                {
+                    if (modifier.ExpireTime.HasValue && modifier.ExpireTime.Value <= unityNow)
+                        continue;
+                    if (modifier.ExpireUtc.HasValue && modifier.ExpireUtc.Value <= now)
+                        continue;
+                }
 
                 switch(modifier.Mode)
                 {

@@ -44,10 +44,10 @@ namespace IdleDefenseSurvival.Pet.Behavior
             // Integrates with existing ConcreteStatusEffects classes
             return type switch
             {
-                StatusEffectType.Slow => new SlowStatus(duration, value),
+                StatusEffectType.Slow => new SlowStatus(value, duration),
                 StatusEffectType.Stun => new StunStatus(duration),
-                StatusEffectType.DefenseBreak => new DefenseBreakStatus(duration, value),
-                StatusEffectType.HeartBreak => new HeartBreakStatus(duration, value),
+                StatusEffectType.DefenseBreak => new DefenseBreakStatus(value, duration),
+                StatusEffectType.HeartBreak => new HeartBreakStatus(value, duration),
                 // Add more as needed
                 _ => null
             };

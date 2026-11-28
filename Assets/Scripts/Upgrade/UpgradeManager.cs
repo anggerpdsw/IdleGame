@@ -431,7 +431,7 @@ namespace IdleDefenseSurvival.Upgrade
         #endregion
 
         #region Stat Refresh
-        private void RefreshEquipmentStats(InventoryItem item, int oldLevel)
+        internal static void RefreshEquipmentStats(InventoryItem item, int oldLevel)
         {
             if (item == null) return;
  

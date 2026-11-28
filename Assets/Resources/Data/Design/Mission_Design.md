@@ -164,55 +164,25 @@ bool DoesEventMatchMission(MissionEventType type, string targetId, MissionInstan
 
 ## 7. Reward Flow
 
-**Claim flow:**
+`MissionService.ClaimMission` accepts only an unclaimed `Completed` mission. Showing the
+reward popup does not change or save mission status. On the player's claim click,
+`RewardPopup` invokes the grant operation before closing:
 
-```csharp
-public void ClaimMission(string instanceId)
-{
-    MissionInstance mission = GetMission(instanceId);
-    
-    if (mission.Status != MissionStatus.Completed)
-        return;
-    
-    // Build reward list
-    List<RewardData> rewards = new();
-    
-    if (mission.GoldReward > 0)
-        rewards.Add(new RewardData { Type = Currency, Currency = Gold, Amount = mission.GoldReward });
-    if (mission.GemReward > 0)
-        rewards.Add(new RewardData { Type = Currency, Currency = Gem, Amount = mission.GemReward });
-    if (mission.MeatReward > 0)
-        rewards.Add(new RewardData { Type = Currency, Currency = Meat, Amount = mission.MeatReward });
-    if (mission.ExpReward > 0)
-        rewards.Add(new RewardData { Type = EXP, Amount = mission.ExpReward });
-    
-    // Grant via RewardManager (popup path) or inline
-    if (rewards.Count > 0)
-    {
-        RewardManager.Instance.Show(rewards, () => NotifyClaimed(instanceId));
-    }
-    else
-    {
-        // No rewards (or all zero), inline grant
-        foreach (var reward in rewards)
-            ServiceLocator.EconomyService.AddCurrency(reward.Currency, reward.Amount, "MissionReward");
-        
-        NotifyClaimed(instanceId);
-    }
-}
+1. `RewardManager` runs the item/state mutation and all currency awards inside
+   `SaveManager.TryExecuteAtomicSaveTransaction`.
+2. The item is inserted using `InventoryService.AddItemAtomically`; an invalid item or
+   insufficient inventory capacity leaves item quantities unchanged.
+3. `EconomyManager.TryAddCurrencyBatch` validates all balances before changing any of
+   them. Currency, inventory, mission status, and cooldown are then gathered into one
+   save snapshot. Nested `SaveAll` calls during the transaction are suppressed.
+4. Only after the operation is applied does the popup close and mission UI receive its
+   completion notifications. A failed operation leaves the mission claimable; the
+   popup displays an error briefly and closes without invoking the completion callback.
 
-void NotifyClaimed(string instanceId)
-{
-    MissionInstance mission = GetMission(instanceId);
-    mission.Status = MissionStatus.Claimed;
-    mission.CooldownUntil = DateTimeOffset.UtcNow.AddMinutes(mission.Template.CooldownMinutes).ToString("o");
-    
-    SaveMissions();
-    
-    OnMissionStatusChanged?.Invoke(instanceId);
-    OnMissionsChanged?.Invoke();
-}
-```
+When the popup service is unavailable, the same transaction runs synchronously. A
+duplicate claim is rejected by checking the mission's current status inside the
+transaction callback. No save schema change is needed because all affected state is
+already part of the same `SaveData` snapshot.
 
 **Do NOT grant rewards directly from UI or `MissionSlot`** — only via `MissionService.ClaimMission`.
 

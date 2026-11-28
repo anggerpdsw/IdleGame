@@ -38,7 +38,7 @@ namespace IdleDefenseSurvival.Inventory
 
         /// <summary>
         /// Stable stack key for stackables (ItemId + StackId); null for unique (equipment) items.
-        /// StackId ('a'..'z') keeps stacks of the same item in different slots separate; missing/null
+        /// A StackId keeps stacks of the same item in different slots separate; missing/null
         /// StackId = the canonical stack. Equipment/leaf items must never use this as a key.
         /// </summary>
         public static string GetStackKey(this InventoryItem item)

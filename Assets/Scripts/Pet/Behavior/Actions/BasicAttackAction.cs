@@ -23,17 +23,10 @@ namespace IdleDefenseSurvival.Pet.Behavior
             // Position at pet location
             projectile.transform.position = context.PetPosition;
 
-            // Calculate final damage with modifiers
-            float baseDamage = context.Pet.GetAttack();
-            float finalDamage = baseDamage * modifiers.DamageMultiplier;
-
-            // Initialize projectile (uses existing damage multiplier pattern)
-            // Note: Projectile.Initialize doesn't natively support Pet owner
-            // Uses damage multiplier as workaround until Projectile is extended
-            if (context.Player != null)
-            {
-                projectile.Initialize(context.CurrentTarget, context.Player, modifiers.DamageMultiplier);
-            }
+            projectile.InitializeFromPet(
+                context.CurrentTarget,
+                context.Pet,
+                modifiers.DamageMultiplier);
 
             return true;
         }

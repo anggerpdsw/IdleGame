@@ -23,6 +23,12 @@ Before modifying ANY game system:
 
 ## Design Documentation Map
 
+### Project Overview
+
+| Domain | File | Scope |
+|--------|------|-------|
+| **Game Feature Inventory** | [GAME_FEATURES.md](./GAME_FEATURES.md) | Consolidated snapshot of implemented systems, configured content, and known gaps |
+
 ### Core Systems (Foundation)
 
 | Domain | File | Scope |

@@ -30,11 +30,13 @@ namespace IdleDefenseSurvival.Reward
         [SerializeField] private CardRewardSlot cardSlotPrefab;
         [SerializeField] private int maxCardSlots = 10;
 
-        private Action onClaim;
+        private Func<bool> _tryClaim;
+        private Action _onClaimFinished;
         private readonly List<RewardSlot> _slotPool = new();
         private readonly List<CardRewardSlot> _cardSlotPool = new();
         private Sequence _showSequence;
         private Sequence _hideSequence;
+        private Sequence _failureSequence;
 
         private bool _isClosing;
 
@@ -79,14 +81,15 @@ namespace IdleDefenseSurvival.Reward
 
         #region Public
 
-        public void Show(List<RewardData> rewards, Action callback)
+        public void Show(List<RewardData> rewards, Func<bool> tryClaim, Action callback)
         {
             KillTweens();
 
             gameObject.SetActive(true);
 
             _isClosing = false;
-            onClaim = callback;
+            _tryClaim = tryClaim;
+            _onClaimFinished = callback;
 
             background.alpha = 0f;
 
@@ -131,14 +134,19 @@ namespace IdleDefenseSurvival.Reward
         /// <summary>
         /// Show card roll results with special animations for duplicates, upgrades, and pity cards
         /// </summary>
-        public void ShowCardRollResult(CardRollResult result, List<RewardData> rewards, Action callback)
+        public void ShowCardRollResult(
+            CardRollResult result,
+            List<RewardData> rewards,
+            Func<bool> tryClaim,
+            Action callback)
         {
             KillTweens();
 
             gameObject.SetActive(true);
 
             _isClosing = false;
-            onClaim = callback;
+            _tryClaim = tryClaim;
+            _onClaimFinished = callback;
 
             background.alpha = 0f;
 
@@ -309,9 +317,11 @@ namespace IdleDefenseSurvival.Reward
         {
             _showSequence?.Kill();
             _hideSequence?.Kill();
+            _failureSequence?.Kill();
 
             _showSequence = null;
             _hideSequence = null;
+            _failureSequence = null;
 
             panel.DOKill();
             background.DOKill();
@@ -333,10 +343,33 @@ namespace IdleDefenseSurvival.Reward
             if (_isClosing) return;
             _isClosing = true;
 
+            if (_tryClaim == null || !_tryClaim())
+            {
+                _isClosing = false;
+                claimButton.interactable = false;
+                if (resultTitle != null)
+                    resultTitle.text = "Unable to claim rewards. Please try again.";
+
+                _failureSequence = DOTween.Sequence()
+                    .AppendInterval(1.25f)
+                    .OnComplete(() =>
+                    {
+                        if (this == null || !gameObject.activeInHierarchy || _isClosing) return;
+                        _isClosing = true;
+                        PlayHideAnimation(() =>
+                        {
+                            _onClaimFinished = null;
+                            _tryClaim = null;
+                        });
+                    });
+                return;
+            }
+
             PlayHideAnimation(() =>
             {
-                onClaim?.Invoke();
-                onClaim = null;
+                _onClaimFinished?.Invoke();
+                _onClaimFinished = null;
+                _tryClaim = null;
             });
         }
 

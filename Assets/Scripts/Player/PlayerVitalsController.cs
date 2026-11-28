@@ -138,14 +138,30 @@ namespace IdleDefenseSurvival.Player
 
         public void StartHealOverTime(float total, float duration = 10f)
         {
-            if (total > 0f && duration > 0f)
-                StartCoroutine(HealRoutine(total / duration, duration));
+            TryStartHealOverTime(total, duration);
         }
 
         public void StartManaOverTime(float total, float duration = 10f)
         {
-            if (total > 0f && duration > 0f)
-                StartCoroutine(ManaRoutine(total / duration, duration));
+            TryStartManaOverTime(total, duration);
+        }
+
+        public bool TryStartHealOverTime(float total, float duration = 10f)
+        {
+            if (_player == null || total <= 0f || duration <= 0f || CurrentHealth >= MaxHealth)
+                return false;
+
+            StartCoroutine(HealRoutine(total / duration, duration));
+            return true;
+        }
+
+        public bool TryStartManaOverTime(float total, float duration = 10f)
+        {
+            if (_player == null || total <= 0f || duration <= 0f || CurrentMana >= MaxMana)
+                return false;
+
+            StartCoroutine(ManaRoutine(total / duration, duration));
+            return true;
         }
 
         private IEnumerator HealRoutine(float tick, float duration)

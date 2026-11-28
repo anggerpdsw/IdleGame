@@ -41,7 +41,7 @@ namespace IdleDefenseSurvival.Crafting
         /// <summary>Gets a recipe by ID.</summary>
         CraftRecipeData GetRecipe(string recipeId);
 
-        /// <summary>Gets all recipes that can produce a specific item.</summary>
+        /// <summary>Gets all loaded recipes whose ingredient list contains this item ID.</summary>
         IReadOnlyList<CraftRecipeData> GetRecipesForItem(string itemId);
 
         /// <summary>Gets all recipes for a category.</summary>

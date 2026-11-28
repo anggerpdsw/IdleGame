@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using IdleDefenseSurvival.Inventory;
+using IdleDefenseSurvival.Equipment;
 using System.Linq;
 
 namespace IdleDefenseSurvival.Save
@@ -50,11 +51,47 @@ namespace IdleDefenseSurvival.Save
                 return false;
             }
 
+            if (data.Capacity < 0)
+            {
+                error = $"Capacity is invalid: {data.Capacity}";
+                return false;
+            }
+
+            int capacity = data.Capacity;
+            if (capacity == 0)
+            {
+                if (data.LegacyConfig != null)
+                {
+                    if (data.LegacyConfig.Width <= 0 || data.LegacyConfig.Height <= 0)
+                    {
+                        error = "Legacy inventory dimensions are invalid";
+                        return false;
+                    }
+
+                    long legacyCapacity = (long)data.LegacyConfig.Width * data.LegacyConfig.Height;
+                    if (legacyCapacity > int.MaxValue)
+                    {
+                        error = "Legacy inventory capacity is too large";
+                        return false;
+                    }
+                    capacity = (int)legacyCapacity;
+                }
+                else
+                {
+                    capacity = 80;
+                }
+            }
+
             var seenEquipmentIds = new HashSet<string>();
             var seenStackKeys = new HashSet<string>();
+            var seenSlotIndexes = new HashSet<int>();
             foreach (var item in data.Items)
             {
-                if (item == null) continue;
+                if (item == null)
+                {
+                    error = "Items array contains a null entry";
+                    return false;
+                }
 
                 if (item.Quantity <= 0)
                 {
@@ -62,29 +99,78 @@ namespace IdleDefenseSurvival.Save
                     return false;
                 }
 
-                if (string.IsNullOrEmpty(item.ItemId)) continue; // skipped on load
-
-                if (string.IsNullOrEmpty(item.InstanceId))
+                if (string.IsNullOrWhiteSpace(item.ItemId))
                 {
-                    // Stackable entry: key must be present and unique.
-                    string key = string.IsNullOrEmpty(item.KeyId) ? BuildStackKey(item) : item.KeyId;
-                    if (string.IsNullOrEmpty(key))
+                    error = "Item has no ItemId";
+                    return false;
+                }
+
+                if (item.SlotIndex < 0 || item.SlotIndex >= capacity)
+                {
+                    error = $"Item {item.ItemId} has out-of-range SlotIndex: {item.SlotIndex}";
+                    return false;
+                }
+
+                if (!seenSlotIndexes.Add(item.SlotIndex))
+                {
+                    error = $"Duplicate SlotIndex: {item.SlotIndex}";
+                    return false;
+                }
+
+                if (item.EquipmentType.HasValue)
+                {
+                    if (item.EquipmentType.Value == EquipmentType.None
+                        || !Enum.IsDefined(typeof(EquipmentType), item.EquipmentType.Value))
                     {
-                        error = $"Stackable item {item.ItemId} has no stack key";
+                        error = $"Item {item.ItemId} has invalid EquipmentType: {item.EquipmentType}";
                         return false;
                     }
-                    if (!seenStackKeys.Add(key))
+
+                    if (string.IsNullOrWhiteSpace(item.InstanceId))
                     {
-                        error = $"Duplicate stack key: {key}";
+                        error = $"Equipment item {item.ItemId} has no InstanceId";
+                        return false;
+                    }
+
+                    if (item.Quantity != 1)
+                    {
+                        error = $"Equipment item {item.ItemId} has invalid quantity: {item.Quantity}";
+                        return false;
+                    }
+
+                    if (!seenEquipmentIds.Add(item.InstanceId))
+                    {
+                        error = $"Duplicate InstanceId: {item.InstanceId}";
                         return false;
                     }
                 }
                 else
                 {
-                    // Equipment entry: unique instance identity.
-                    if (!seenEquipmentIds.Add(item.InstanceId))
+                    // Stackables do not have unique-instance identity. Do not silently
+                    // discard legacy/misclassified IDs during InventoryService restore.
+                    if (!string.IsNullOrEmpty(item.InstanceId))
                     {
-                        error = $"Duplicate InstanceId: {item.InstanceId}";
+                        error = $"Stackable item {item.ItemId} has an InstanceId";
+                        return false;
+                    }
+
+                    string key = BuildStackKey(item);
+                    if (string.IsNullOrEmpty(key))
+                    {
+                        error = $"Stackable item {item.ItemId} has no stack key";
+                        return false;
+                    }
+
+                    if (!string.IsNullOrEmpty(item.KeyId)
+                        && !string.Equals(item.KeyId, key, StringComparison.Ordinal))
+                    {
+                        error = $"Stackable item {item.ItemId} has inconsistent KeyId: {item.KeyId}";
+                        return false;
+                    }
+
+                    if (!seenStackKeys.Add(key))
+                    {
+                        error = $"Duplicate stack key: {key}";
                         return false;
                     }
                 }

@@ -31,6 +31,7 @@ namespace IdleDefenseSurvival.Manager
 
         private Queue<Projectile> _availableProjectiles;
         private List<Projectile> _allProjectiles;
+        private HashSet<Projectile> _returnedProjectiles;
 
         private static ProjectilePool _instance;
         public static ProjectilePool Instance => _instance;
@@ -47,6 +48,12 @@ namespace IdleDefenseSurvival.Manager
             InitializePool();
         }
 
+        private void OnDestroy()
+        {
+            if (_instance == this)
+                _instance = null;
+        }
+
         /// <summary>
         /// Pre-instantiate projectile instances and prepare the pool.
         /// </summary>
@@ -54,11 +61,14 @@ namespace IdleDefenseSurvival.Manager
         {
             _availableProjectiles = new Queue<Projectile>(_initialPoolSize);
             _allProjectiles = new List<Projectile>(_initialPoolSize);
+            _returnedProjectiles = new HashSet<Projectile>();
 
             // Pre-instantiate initial pool
             for (int i = 0; i < _initialPoolSize; i++)
             {
-                CreateNewProjectile();
+                Projectile projectile = CreateNewProjectile();
+                if (projectile != null)
+                    _availableProjectiles.Enqueue(projectile);
             }
         }
 
@@ -82,7 +92,6 @@ namespace IdleDefenseSurvival.Manager
                 return null;
             }
             _allProjectiles.Add(projectile);
-            _availableProjectiles.Enqueue(projectile);
             return projectile;
         }
 
@@ -95,6 +104,7 @@ namespace IdleDefenseSurvival.Manager
             if (_availableProjectiles.Count > 0)
             {
                 projectile = _availableProjectiles.Dequeue();
+                _returnedProjectiles.Remove(projectile);
             }
             else if (_expandable)
             {
@@ -124,6 +134,12 @@ namespace IdleDefenseSurvival.Manager
             if (projectile == null)
             {
                 if (debug) Debug.LogWarning("[ProjectilePool] Attempted to return null projectile.");
+                return;
+            }
+
+            if (!_returnedProjectiles.Add(projectile))
+            {
+                if (debug) Debug.LogWarning("[ProjectilePool] Attempted to return an already-returned projectile.");
                 return;
             }
 
