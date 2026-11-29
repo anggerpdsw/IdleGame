@@ -4,8 +4,6 @@ using IdleDefenseSurvival.Manager;
 using IdleDefenseSurvival.Stats;
 using IdleDefenseSurvival.Enemy;
 
-using PlayerClass = IdleDefenseSurvival.Player.Player;
-
 namespace IdleDefenseSurvival.Card.Behavior.Implementations
 {
     public sealed class OverkillConversionCardBehavior : CardBehaviorBase, ICardHUDProvider
@@ -19,36 +17,20 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         private float _conversionRatioPercent;
         private float _maximumRangeBonusPercent;
         private float _durationSeconds;
-        private int _maximumStacks;
-        private float _detectionRadius;
 
         private int _currentStacks;
+        private float _currentRangeBonusPercent;
         private float _stackTimer;
 
         public override void OnEquip(CardRuntimeState state)
         {
             base.OnEquip(state);
-            _conversionRatioPercent = GetParameter("ConversionRatioPercent", 3f) / 100f;
-            _maximumRangeBonusPercent = GetParameter("MaximumRangeBonusPercent", 30f);
+            _conversionRatioPercent = GetParameter("ConversionRatioPercent", 3f);
+            _maximumRangeBonusPercent = Mathf.Max(0f, GetParameter("MaximumRangeBonusPercent", 30f));
             _durationSeconds = GetParameter("DurationSeconds", 4f);
-            _maximumStacks = Mathf.RoundToInt(GetParameter("MaximumStacks", 5f));
-            _detectionRadius = GetParameter("DetectionRadius", 5f);
-
-            // Grant initial range bonus if enemies are nearby on equip
-            var player = PlayerClass.Instance;
-            if (player != null)
-            {
-                var nearby = Physics2D.OverlapCircleAll(
-                    player.transform.position,
-                    _detectionRadius,
-                    LayerMask.GetMask("Enemy"));
-                if (nearby.Length > 0 && _currentStacks < _maximumStacks)
-                {
-                    _currentStacks++;
-                    _stackTimer = _durationSeconds;
-                    ApplyModifier();
-                }
-            }
+            _currentStacks = 0;
+            _currentRangeBonusPercent = 0f;
+            _stackTimer = 0f;
         }
 
         public override void OnEnemyKilled(int count, string enemyType, string damageSource)
@@ -59,21 +41,40 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
 
         public override void OnEnemyKilled(EnemyAi enemy, string damageSource)
         {
-            // Check if this kill had overkill damage
-            if (enemy.LastOverkillDamage > 0f)
-                AddStackFromOverkill(enemy.LastOverkillDamage);
-        }
+            if (enemy == null || _currentRangeBonusPercent >= _maximumRangeBonusPercent)
+                return;
+            float rangeBonus = CalculateConvertedRangePercent(
+                enemy.LastOverkillDamage,
+                enemy.MaxHealth,
+                _conversionRatioPercent,
+                GetCurrentValue());
+            if (rangeBonus <= 0f) return;
 
-        private void AddStackFromOverkill(float overkillDamage)
-        {
-            if (_currentStacks >= _maximumStacks) return;
-            if (overkillDamage <= 0f) return;
-
-            // Each overkill kill grants exactly 1 stack (capped at max stacks).
-            // Each stack provides an equal share of the maximum range bonus.
             _currentStacks++;
+            _currentRangeBonusPercent = Mathf.Min(
+                _currentRangeBonusPercent + rangeBonus,
+                _maximumRangeBonusPercent);
             _stackTimer = _durationSeconds;
             ApplyModifier();
+        }
+
+        public static float CalculateConvertedRangePercent(
+            float overkillDamage,
+            float enemyMaxHealth,
+            float conversionRatioPercent,
+            float maximumPerKillPercent)
+        {
+            if (float.IsNaN(overkillDamage) || float.IsInfinity(overkillDamage)
+                || float.IsNaN(enemyMaxHealth) || float.IsInfinity(enemyMaxHealth)
+                || overkillDamage <= 0f || enemyMaxHealth <= 0f
+                || conversionRatioPercent <= 0f || maximumPerKillPercent <= 0f)
+                return 0f;
+
+            float overkillFraction = overkillDamage / enemyMaxHealth;
+            float convertedPercent = overkillFraction * conversionRatioPercent;
+            if (float.IsNaN(convertedPercent) || float.IsInfinity(convertedPercent))
+                return maximumPerKillPercent;
+            return Mathf.Min(convertedPercent, maximumPerKillPercent);
         }
 
         public override void Update(float deltaTime)
@@ -83,7 +84,8 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
                 _stackTimer -= deltaTime;
                 if (_stackTimer <= 0f)
                 {
-                    _currentStacks = Mathf.Max(0, _currentStacks - 1);
+                    _currentStacks = 0;
+                    _currentRangeBonusPercent = 0f;
                     ApplyModifier();
                 }
             }
@@ -95,14 +97,13 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
 
             if (_currentStacks > 0)
             {
-                float rangeBonusPercent = _currentStacks * (_maximumRangeBonusPercent / _maximumStacks);
                 var modifier = new StatModifier
                 {
                     Id = RangeModifierId,
                     Source = ModifierSource.Card,
                     Stat = SkillType.AttackRange,
                     Mode = ModifierMode.Percent,
-                    Value = rangeBonusPercent,
+                    Value = _currentRangeBonusPercent,
                     Permanent = false
                 };
                 ModifierManager.Instance.AddModifier(modifier);
@@ -114,6 +115,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             base.OnUnequip(state);
             ModifierManager.Instance.RemoveModifier(RangeModifierId);
             _currentStacks = 0;
+            _currentRangeBonusPercent = 0f;
             _stackTimer = 0f;
         }
 

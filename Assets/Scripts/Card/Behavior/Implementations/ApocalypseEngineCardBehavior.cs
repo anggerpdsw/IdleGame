@@ -8,7 +8,11 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
     public sealed class ApocalypseEngineCardBehavior : CardBehaviorBase, ICardHUDProvider
     {
         public override CardEffectType EffectType => CardEffectType.ApocalypseEngine;
-        public override CardEventType[] SubscribedEvents => new[] { CardEventType.OnEnemyKilled };
+        public override CardEventType[] SubscribedEvents => new[]
+        {
+            CardEventType.OnEnemyKilled,
+            CardEventType.OnWaveStart
+        };
 
         private int _killCount;
         private int _stacks;
@@ -28,7 +32,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
 
         public override void OnEnemyKilled(int count, string enemyType, string damageSource)
         {
-            if (damageSource != DamageSource.Player.ToString()) return;
+            if (count <= 0 || !IsPlayerOwnedKill(damageSource)) return;
             _killCount += count;
             int killsPerStack = Mathf.RoundToInt(GetParameter("KillsPerStack"));
             bool changed = false;

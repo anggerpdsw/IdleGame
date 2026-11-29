@@ -51,6 +51,7 @@ namespace IdleDefenseSurvival.Card
         public void MarkDirty()
         {
             _dirty = true;
+            SaveManager.Instance?.MarkCardInventoryDirty();
             // SaveManager auto-save loop will pick it up
         }
 

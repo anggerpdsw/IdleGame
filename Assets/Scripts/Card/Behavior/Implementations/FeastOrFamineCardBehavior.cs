@@ -14,7 +14,6 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         private const string FamineModifierId = "Card:FeastOrFamine_Famine";
 
         private float _feastChancePercent;
-        private float _attackDamageBonusPercent;
         private float _defensePenaltyPercent;
         private int _durationWaves;
         private int _maximumFeastStacks;
@@ -29,7 +28,6 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         {
             base.OnEquip(state);
             _feastChancePercent = GetParameter("FeastChancePercent", 50f);
-            _attackDamageBonusPercent = GetParameter("AttackDamageBonusPercent", 8f);
             _defensePenaltyPercent = GetParameter("DefensePenaltyPercent", 15f);
             _durationWaves = Mathf.RoundToInt(GetParameter("DurationWaves", 1f));
             _maximumFeastStacks = Mathf.RoundToInt(GetParameter("MaximumFeastStacks", 3f));
@@ -98,7 +96,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
 
             if (_currentFeastStacks > 0)
             {
-                float bonusPercent = _currentFeastStacks * _attackDamageBonusPercent;
+                float bonusPercent = _currentFeastStacks * GetCurrentValue();
                 var modifier = new StatModifier
                 {
                     Id = FeastModifierId,

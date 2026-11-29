@@ -2,7 +2,7 @@
 
 **Purpose:** Currency management, transactions, validation, persistence.
 
-**Last Updated:** 2026-09-16
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -12,7 +12,7 @@
 - [DailyReward_Design.md](./DailyReward_Design.md) — daily currency
 - [IdleReward_Design.md](./IdleReward_Design.md) — offline currency
 - [Card_Design.md](./Card_Design.md) — gem costs
-- [Crafting_Design.md](./Crafting_Design.md) — gold costs
+- [Crafting_Design.md](./Crafting_Design.md) — crafting currency costs
 
 ---
 
@@ -75,18 +75,28 @@
 
 ### 2.3 Meat
 
-**Secondary resource** for pet feeding.
+**Secondary resource** for pet feeding and crafting.
 
 **Sources:**
-- Enemy kills
-- Daily rewards
-- Idle rewards
+- Daily reward: guaranteed baseline of 500 Meat (`GameConstants.DAILY_MEAT_REWARD`).
+- Enemy kills: 1% drop chance; a successful drop is about
+  `1 + 0.35 × tier + 0.08 × HP^0.25` Meat, with fractional quantities
+  accumulated. Combat income therefore varies with progression and kill count.
+- Idle rewards: calculated from gold reward divided by 131.7. At the current
+  tier-1 base of 1.5 Gold/min, this is about 0.0114 Meat/min (16.4 Meat per
+  uninterrupted 24 hours, before any idle duration limits or modifiers).
 
 **Uses:**
 - Pet feeding (see `PetSystem.md`)
-- Special crafting recipes (if implemented)
+- Equipment, potion, and pet egg crafting (see `Crafting_Design.md`)
 
 **Cap:** No hard cap
+
+Crafting Meat prices were reduced to 500 for equipment, 50 for potions, and
+300 for pet eggs at rarity 1. The existing rarity multiplier still raises
+rarity-6 prices to 2,250, 225, and 1,350 respectively. These base prices
+represent 1, 0.1, and 0.6 daily rewards; enemy drops and idle rewards are
+additional, variable income rather than a guaranteed baseline.
 
 ---
 

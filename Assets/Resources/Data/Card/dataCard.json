@@ -314,7 +314,7 @@
         }, {
             "Id": "elite_hunter",
             "Name": "Elite Hunter",
-            "Description": "Increase x{CurrentValue} damage dealt to Elite enemies",
+            "Description": "Gain {CurrentValue} Elite Damage points; each point increases damage to Elite enemies by 1.7%.",
             "SkillType": "EliteDamage",
             "Mode": "Flat",
             "BaseValue": 14,
@@ -323,7 +323,7 @@
         }, {
             "Id": "boss_hunter",
             "Name": "Boss Hunter",
-            "Description": "Increase x{CurrentValue} damage dealt to Boss enemies",
+            "Description": "Gain {CurrentValue} Boss Damage points; each point increases damage to Boss enemies by 1.7%.",
             "SkillType": "BossDamage",
             "Mode": "Flat",
             "BaseValue": 12,
@@ -362,7 +362,7 @@
         }, {
             "Id": "crazy_gambler",
             "Name": "Crazy Gambler",
-            "Description": "After wave 150, there {CurrentValue}% chance to increase ATK by 12.5% at the end of each wave, and {100 - CurrentValue|red}% chance to decrease ATK by 5% (max 20 stack)",
+            "Description": "After wave 150, there is a {CurrentValue}% chance to increase ATK by 12.5% at the end of each wave, and a {100 - CurrentValue|red}% chance to decrease ATK by 5% (max 18 stacks).",
             "EffectType": "CrazyGambler",
             "Mode": "Percent",
             "BaseValue": 47,
@@ -377,7 +377,7 @@
         }, {
             "Id": "desperados",
             "Name": "Desperados",
-            "Description": "After wave 150, there {CurrentValue}% chance to increase HP by 12.5% at the end of each wave, and {100 - CurrentValue|red}% chance to decrease HP by 5% (max 20 stack)",
+            "Description": "After wave 150, there is a {CurrentValue}% chance to increase HP by 12.5% at the end of each wave, and a {100 - CurrentValue|red}% chance to decrease HP by 5% (max 18 stacks).",
             "EffectType": "Desperados",
             "Mode": "Percent",
             "BaseValue": 47,
@@ -531,7 +531,7 @@
         }, {
             "Id": "death_momentum",
             "Name": "Death Momentum",
-            "Description": "Killing enemies grants Momentum, increasing Movement Speed, Attack Damage, and Attack Speed. Stackx{CurrentValue}% persist briefly after stopping; refresh on kill.",
+            "Description": "Enemy kills grant stacks that increase Movement Speed and Attack Speed, and add {CurrentValue}% Attack Damage per stack. Stacks decay while stationary and expire after 6 seconds without a kill.",
             "EffectType": "DeathMomentum",
             "Mode": "Percent",
             "BaseValue": 4,
@@ -539,7 +539,6 @@
             "CardRarity": "Rare",
             "Parameters": {
                 "MovementSpeedPerStackPercent": 3,
-                "AttackDamagePerStackPercent": 2,
                 "AttackSpeedPerStackPercent": 1,
                 "MaximumStacks": 15,
                 "StackDurationSeconds": 6,
@@ -564,7 +563,7 @@
         }, {
             "Id": "overkill_conversion",
             "Name": "Overkill Conversion",
-            "Description": "Excess damage dealt beyond an enemy's remaining HP is converted into temporary {CurrentValue}% attack range.",
+            "Description": "Overkill damage grants temporary Attack Range: (overkill damage / enemy max HP) x 3%, capped at {CurrentValue}% per kill and 30% total. The bonus lasts 4 seconds and refreshes on a successful gain.",
             "EffectType": "OverkillConversion",
             "Mode": "Percent",
             "BaseValue": 1.7,
@@ -573,8 +572,7 @@
             "Parameters": {
                 "ConversionRatioPercent": 3,
                 "MaximumRangeBonusPercent": 30,
-                "DurationSeconds": 4,
-                "MaximumStacks": 5
+                "DurationSeconds": 4
             }
         }, {
             "Id": "feast_or_famine",
@@ -587,7 +585,6 @@
             "CardRarity": "Rare",
             "Parameters": {
                 "FeastChancePercent": 50,
-                "AttackDamageBonusPercent": 8,
                 "DefensePenaltyPercent": 15,
                 "DurationWaves": 1,
                 "MaximumFeastStacks": 3
@@ -658,7 +655,7 @@
         }, {
             "Id": "storm_charger",
             "Name": "Storm Charger",
-            "Description": "Every 10 attacks charges the Storm Core. At full charge, release lightning that strikes up to 3 nearby enemies for 1.5x damage.",
+            "Description": "A level-scaled attack interval charges the Storm Core. At full charge, lightning strikes up to 3 nearby enemies for 1.5x damage.",
             "EffectType": "StormCharger",
             "Mode": "Flat",
             "BaseValue": 10,
@@ -713,7 +710,7 @@
         }, {
             "Id": "echo_shot",
             "Name": "Echo Shot",
-            "Description": "Every {CurrentValue}th attack creates an Echo projectile that repeats the attack after a short delay with 65% damage.",
+            "Description": "At a level-scaled attack interval, a delayed Echo projectile repeats the attack against its original target with 65% damage.",
             "EffectType": "EchoShot",
             "Mode": "Flat",
             "BaseValue": 6,
@@ -739,7 +736,7 @@
         }, {
             "Id": "volatile_core",
             "Name": "Volatile Core",
-            "Description": "Every {CurrentValue}th enemy killed leaves a volatile core at its death location. Enemies entering the core take damage over time.",
+            "Description": "After a level-scaled number of player-owned kills, a volatile core appears at the enemy's death location. Enemies within its radius take damage over time for the configured duration.",
             "EffectType": "VolatileCore",
             "Mode": "Flat",
             "BaseValue": 12,
@@ -767,7 +764,7 @@
         }, {
             "Id": "last_bullet",
             "Name": "Last Bullet",
-            "Description": "Every {CurrentValue}th attack becomes a Last Bullet that deals 2x damage, has +25% Critical Chance, and cannot miss.",
+            "Description": "At a level-scaled attack interval, the first projectile becomes a Last Bullet that deals 2x damage, has +25% Critical Chance, and cannot miss.",
             "EffectType": "LastBullet",
             "Mode": "Flat",
             "BaseValue": 7,
@@ -901,7 +898,7 @@
         }, {
             "Id": "apocalypse_engine",
             "Name": "Apocalypse Engine",
-            "Description": "Every 50 enemies you kill, gain 1% Attack Damage, 0.5% Attack Speed, and 2% Critical Damage for the current battle. Bonuses scale with card level.",
+            "Description": "Every 50 player-owned kills, gain card-level-scaled Attack Damage, Attack Speed, and Critical Damage for the current wave.",
             "EffectType": "ApocalypseEngine",
             "Mode": "Percent",
             "BaseValue": 1,
@@ -969,7 +966,7 @@
         }, {
             "Id": "world_breaker",
             "Name": "World Breaker",
-            "Description": "Every 5A kills permanently grants {CurrentValue}% damage. Every 5 stacks ignores an additional 10% of enemy defense. Bonuses scale with card level.",
+            "Description": "Every 5,000 player-owned kills permanently grants {CurrentValue}% damage. Every 5 stacks ignores an additional 10% of enemy defense. Bonuses persist across waves and save/load.",
             "EffectType": "WorldBreaker",
             "Mode": "Percent",
             "BaseValue": 2,
@@ -1028,7 +1025,7 @@
         }, {
             "Id": "apex_evolution",
             "Name": "Apex Evolution",
-            "Description": "Every 10A kills offers a choice of one random Evolution mutation. Each mutation can be chosen only once per battle; the offer interval scales with card level.",
+            "Description": "Every {CurrentValue} player-owned kills offers up to 3 random Evolution mutations; choose one. Chosen mutations reset each wave, and the offer interval scales with card level.",
             "EffectType": "ApexEvolution",
             "Mode": "Flat",
             "BaseValue": 10000,

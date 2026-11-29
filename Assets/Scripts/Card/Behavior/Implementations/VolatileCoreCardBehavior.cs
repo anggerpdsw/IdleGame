@@ -1,30 +1,44 @@
 using UnityEngine;
+using System.Collections.Generic;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Manager;
 using IdleDefenseSurvival.Enemy;
-using IdleDefenseSurvival.Player;
 using IdleDefenseSurvival.Stats;
 
 namespace IdleDefenseSurvival.Card.Behavior.Implementations
 {
     public sealed class VolatileCoreCardBehavior : CardBehaviorBase
     {
+        private sealed class CoreZone
+        {
+            public Vector2 Position;
+            public float DurationSeconds;
+            public float ElapsedSeconds;
+            public float NextTickSeconds = 1f;
+            public float Radius;
+            public float DamagePerSecondMultiplier;
+        }
+
         public override CardEffectType EffectType => CardEffectType.VolatileCore;
         public override CardEventType[] SubscribedEvents => new[] { CardEventType.OnEnemyKilled };
 
         private int _killCount;
         private int _killThreshold;
+        private readonly List<CoreZone> _coreZones = new();
+        private readonly HashSet<EnemyAi> _enemyBuffer = new();
 
         public override void OnEquip(CardRuntimeState state)
         {
             base.OnEquip(state);
             _killCount = 0;
             _killThreshold = Mathf.Max(1, Mathf.RoundToInt(GetCurrentValue()));
+            _coreZones.Clear();
         }
 
         public override void OnUnequip(CardRuntimeState state)
         {
             _killCount = 0;
+            _coreZones.Clear();
         }
 
         public override void OnUpgrade(CardRuntimeState state, int oldLevel, int newLevel)
@@ -33,47 +47,75 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             _killThreshold = Mathf.Max(1, Mathf.RoundToInt(GetCurrentValue()));
         }
 
-        public override void OnEnemyKilled(int count, string enemyType, string damageSource)
+        public override void OnEnemyKilled(EnemyAi enemy, string damageSource)
         {
-            if (damageSource != DamageSource.Player.ToString()) return;
+            if (enemy == null || !IsPlayerOwnedKill(damageSource)) return;
 
-            _killCount += count;
-            while (_killCount >= _killThreshold)
+            _killCount++;
+            if (_killCount >= _killThreshold)
             {
-                CreateVolatileCore();
                 _killCount -= _killThreshold;
+                CreateVolatileCore(enemy.transform.position);
             }
         }
 
-        private void CreateVolatileCore()
+        public override void Update(float deltaTime)
         {
-            var player = Player.Player.Instance;
-            if (player == null) return;
+            for (int i = _coreZones.Count - 1; i >= 0; i--)
+            {
+                CoreZone zone = _coreZones[i];
+                zone.ElapsedSeconds += deltaTime;
+                while (zone.NextTickSeconds <= zone.DurationSeconds
+                    && zone.NextTickSeconds <= zone.ElapsedSeconds)
+                {
+                    ApplyCoreDamage(zone);
+                    zone.NextTickSeconds += 1f;
+                }
 
-            var playerPos = player.transform.position;
-            float radius = GetParameter("Radius", 2.5f);
-            float damageMultiplier = GetParameter("DamagePerSecondMultiplier", 0.35f);
+                if (zone.ElapsedSeconds >= zone.DurationSeconds)
+                    _coreZones.RemoveAt(i);
+            }
+        }
 
-            var enemies = Physics2D.OverlapCircleAll(
-                playerPos,
-                radius,
+        private void CreateVolatileCore(Vector2 position)
+        {
+            _coreZones.Add(new CoreZone
+            {
+                Position = position,
+                DurationSeconds = Mathf.Max(0f, GetParameter("DurationSeconds")),
+                Radius = Mathf.Max(0f, GetParameter("Radius")),
+                DamagePerSecondMultiplier = Mathf.Max(0f, GetParameter("DamagePerSecondMultiplier"))
+            });
+        }
+
+        private void ApplyCoreDamage(CoreZone zone)
+        {
+            float attackDamage = PlayerStatsManager.Instance.GetStat(SkillType.AttackDamage);
+            float damageAmount = attackDamage * zone.DamagePerSecondMultiplier;
+            if (damageAmount <= 0f) return;
+
+            Collider2D[] hits = Physics2D.OverlapCircleAll(
+                zone.Position,
+                zone.Radius,
                 LayerMask.GetMask("Enemy"));
 
-            float playerDamage = PlayerStatsManager.Instance.GetStat(SkillType.AttackDamage);
-            float damageAmount = playerDamage * damageMultiplier;
-
-            foreach (var col in enemies)
+            _enemyBuffer.Clear();
+            foreach (var hit in hits)
             {
-                if (col.TryGetComponent<EnemyAi>(out var enemy))
-                {
-                    var damageData = new DamageData(
-                        damageAmount,
-                        DamageType.Normal,
-                        CriticalType.None,
-                        DamageSource.Player.ToString());
-                    enemy.TakeDamage(damageData);
-                }
+                if (hit.TryGetComponent<EnemyAi>(out var enemy)
+                    && enemy.CurrentHealth > 0f)
+                    _enemyBuffer.Add(enemy);
             }
+
+            var damageData = new DamageData(
+                damageAmount,
+                DamageType.Normal,
+                CriticalType.None,
+                DamageSource.Player.ToString());
+            foreach (var enemy in _enemyBuffer)
+                enemy.TakeDamage(damageData);
+
+            _enemyBuffer.Clear();
         }
     }
 }

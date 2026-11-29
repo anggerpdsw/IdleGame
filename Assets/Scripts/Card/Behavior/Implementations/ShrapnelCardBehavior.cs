@@ -7,7 +7,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
     public sealed class ShrapnelCardBehavior : CardBehaviorBase
     {
         public override CardEffectType EffectType => CardEffectType.Shrapnel;
-        public override CardEventType[] SubscribedEvents => new[] { CardEventType.OnPlayerAttack, CardEventType.OnCriticalHit };
+        public override CardEventType[] SubscribedEvents => new[] { CardEventType.OnCriticalHit };
 
         private float _damageMultiplier;
         private float _radius;
@@ -40,7 +40,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
                 if (targetsHit >= _maximumTargets) break;
                 if (hit.TryGetComponent<EnemyAi>(out var enemy))
                 {
-                    if(enemy.CurrentHealth <= 0) return;
+                    if (enemy.CurrentHealth <= 0) continue;
                     var damageData = new DamageData(shrapnelDamage, DamageType.Normal, CriticalType.None, "Shrapnel")
                     {
                         Element = Element.None

@@ -213,18 +213,27 @@ Behavioral values are authored on the card that consumes them. The current custo
 - **Guardian Instinct:** when damage leaves HP at/below its configured threshold, grants a max-HP shield and flat Evasion bonus. Active duration and cooldown are separate configured values. It does not reset on wave start.
 - **Critical Cascade:** a critical hit rolls the configured chance and fires a normal critical-capable projectile with the configured damage multiplier.
 - **War Machine:** uses elapsed time between attacks; continuous attacks activate its level-scaled three-stat bonus, and the configured idle interval removes it.
-- **Apocalypse Engine:** player kills accumulate toward `KillsPerStack`; each stack applies Attack Damage and configured Attack Speed/Critical Damage ratios for the current wave.
+- **Overcharge:** reaching the high-mana threshold grants the level-scaled Attack Speed bonus and arms one charge; reaching the low-mana threshold consumes that charge for the configured-duration Attack Damage bonus.
+- **Death Momentum:** each enemy-kill event with an `EnemyAi` grants one stack of level-scaled Attack Damage plus configured Movement Speed and Attack Speed; the kill event's count and enemy overloads must not grant two stacks for one death.
+- **Echo Shot:** every level-scaled attack interval queues a delayed projectile against the original attack target; a target that dies before the echo resolves is skipped.
+- **Last Bullet:** every level-scaled attack interval marks the first projectile of that attack. The projectile snapshots its damage, critical-chance, and hit-guarantee bonuses so pooling and later attacks cannot clear or inherit the state.
+- **Shrapnel:** skip dead colliders and continue checking the remaining nearby targets until the configured live-target limit is reached.
+- **Volatile Core:** every configured player-owned kill interval creates a damage-over-time zone at the killed enemy's death position; each tick checks enemies currently inside the zone.
+- **Overkill Conversion:** range gain per kill is `min((overkill damage / enemy max HP) * ConversionRatioPercent, CurrentValue)`. Gains add up to `MaximumRangeBonusPercent`; a successful gain refreshes the shared duration, and expiration clears the accumulated bonus once.
+- **Feast or Famine:** feast Attack Damage is `CurrentValue` per stack; the separate fixed parameter is not an alternate damage source.
+- **Apocalypse Engine:** player kills accumulate toward `KillsPerStack`; each stack applies Attack Damage and configured Attack Speed/Critical Damage ratios until the next wave starts.
+- **Storm Charger:** the attack count required to trigger the Storm Core is the card's level-scaled `CurrentValue`.
 - **Infinite Arsenal:** every `ceil(Value(level))` player attacks creates a special per-projectile state: forced critical, configured bounce count, pierce through unhit enemies in attack range, and configured damage multiplier.
 - **Soul Harvester:** player kills grant souls and Attack Damage per soul, with its initial cap and cap growth controlled by card parameters.
 - **Death Reversal:** stores player HP/position snapshots at the configured interval, retains the configured rewind window, triggers once per wave on lethal damage, restores the higher of snapshot HP or the card's max-HP fraction, and clears enemy projectiles in its configured radius. It resolves before Death Defy.
 - **Immortal (Angel):** triggers only after Death Defy fails, restores full HP, then grants immunity until the wave completes. Its existing card value drives the cooldown display/state.
 - **Void Overlord:** its timer continues across wave transitions. While active, player projectiles pierce unhit enemies in attack range, gain the card's percent damage bonus, and enemy healing is suppressed.
 - **Chain Reaction:** a player kill has the card's level-scaled chance to mark nearby enemies Volatile. A Volatile death explodes, damages nearby enemies, and can spread Volatile. Mark radius, duration, explosion radius, and damage multiplier are configured on the card.
-- **World Breaker (Divine):** every configured player-owned kill milestone adds the level-scaled percent to all player-owned damage sources and persists stacks/progress on the owned card. Every configured stack milestone ignores the configured percent of enemy defense, up to its configured cap.
+- **World Breaker (Divine):** every configured player-owned kill milestone adds the level-scaled percent to player damage sources (including Bleed, Shrapnel, Blood Trail, and Pet damage) and persists stacks/progress on the owned card. Every configured stack milestone ignores the configured percent of enemy defense, up to its configured cap.
 - **Divine Retribution (Divine):** actual HP lost after shields/mitigation is accumulated over a rolling configured window. Reaching the max-HP threshold triggers an Attack-Damage-based blast against every active enemy and starts the configured cooldown.
 - **Celestial Arsenal (Divine):** every configured player-attack count randomly summons a piercing beam, an orbital area strike centered on the highest-current-HP enemy, or chain lightning. Using each distinct weapon type permanently increases Celestial Weapon damage for the active battle.
 - **Law of Collapse (Divine):** on its configured interval, selects the active enemy with highest current HP and removes the configured fraction of current HP. Bosses use their separate fraction. Volatile is the game's marked status and applies the configured damage multiplier.
-- **Apex Evolution (Divine):** player-owned kills accumulate toward its level-scaled offer interval. The UI presents up to the configured number of distinct, unchosen mutations from `Mutations`; the player selects one. A mutation can be chosen once per active wave/battle, resetting on `OnWaveStart`. Stat mutations add Card-source modifiers; Devourer and Storm Heart are read by enemy/projectile damage owners.
+- **Apex Evolution (Divine):** player-owned kills accumulate toward its level-scaled offer interval. The UI presents up to the configured number of distinct, unchosen mutations from `Mutations`; the player selects one. Chosen mutations and pending offers reset on every `OnWaveStart`. Stat mutations add Card-source modifiers; Devourer and Storm Heart are read by enemy/projectile damage owners.
 
 The six Apex mutations are data definitions: Fangs, Overclock, Void Skin, and Titan Core are stat modifiers; Devourer checks the target's current-HP fraction; Storm Heart accelerates configured projectile-effect triggers. New values belong in `dataCard.json`; a new executable mutation effect also requires validation/implementation in `ApexMutationEffectType`.
 
@@ -232,14 +241,15 @@ The six Apex mutations are data definitions: Fangs, Overclock, Void Skin, and Ti
 
 ## 8. Event And Lifecycle Rules
 
-Event subscriptions are explicit in `CardRuntimeManager.GetEventsForEffect`:
+Each behavior declares its subscriptions through `ICardBehavior.SubscribedEvents`; `CardRuntimeManager` registers and dispatches those events:
 
-- Player attack: Bullet Storm, Infinite Arsenal, War Machine, Celestial Arsenal.
+- Player attack: Bullet Storm, Infinite Arsenal, War Machine, Celestial Arsenal, Echo Shot, Last Bullet, Storm Charger.
+- Player critical hit: Shrapnel, Bleeding Edge.
 - Player damage: Berserker, Guardian Instinct, Death Reversal, Divine Retribution.
 - Player heal: Berserker; Life Steal only: Vampiric Frenzy.
-- Enemy kill: Death Chain, Soul Harvester, Chain Reaction, Apocalypse Engine, World Breaker, Apex Evolution, Bat Stalker, Heal On Kill.
+- Enemy kill: Death Chain, Soul Harvester, Chain Reaction, Apocalypse Engine, World Breaker, Apex Evolution, Bat Stalker, Heal On Kill, Death Momentum, Overkill Conversion, Volatile Core.
 - Wave complete: Crazy Gambler, Desperados, Angel.
-- Wave start: Death Reversal, Angel, Apex Evolution.
+- Wave start: Death Reversal, Angel, Apex Evolution, Apocalypse Engine.
 - Stat/query-only effects do not subscribe to unrelated wave events.
 
 Unequipping calls behavior cleanup, removes temporary modifiers, and unsubscribes events. Wave-scoped state resets only when the effect's documented rule requires it. Do not run card timer updates both in `Player.Update` and `CardRuntimeManager.Update`.
@@ -269,3 +279,4 @@ No save-version migration is required. World Breaker adds two optional fields to
 |------|--------|--------|
 | 2026-10-01 | Replaced legacy schema and behavior notes with current single-source JSON/runtime contract | Card data and behavior audit |
 | 2026-10-01 | Added five Divine effects, Apex mutations, and World Breaker persistence | Divine card implementation |
+| 2026-11-29 | Corrected audited Card effect, event, description, and persistence mismatches | Full Card data/runtime audit |

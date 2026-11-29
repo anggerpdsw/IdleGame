@@ -654,7 +654,7 @@ Verified against `Assets/Scripts/` and `Assets/Resources/Data/`. Paths are repo-
 | Attributes | `Assets/Resources/Data/Player/dataMainAttribute.json` + `dataAttributeMainValuePerLevel.json` + `dataSOTValuePerLevel.json`; pipeline = `Scripts/Manager/AttributeModifierManager.cs` → `Scripts/Modifier/ModifierCalculator.cs` |
 | Enemy | `Scripts/Enemy/EnemyAi.cs` (orchestrator, 827 lines, 67+ public API), `EnemySpawner.cs`, `EnemyData.cs`; services: `EnemySpatialGrid.cs` (O(1) neighbor lookup, Cantor hash), `EnemyMovementCalculator.cs` (pure math: seek/flee/separation), `EnemyAuraVisualController.cs` (MonoBehaviour, pulse animation), `EnemyDeathHandler.cs` (10-step death sequence), `EnemyRewardDistributor.cs` (currency/material drops); stats: `Scripts/Manager/EnemyStatisticsManager.cs`; doc: `REFACTOR_SUMMARY.md` |
 | Status | `Scripts/Enemy/EnemyStatusEffectController.cs`, `Scripts/Enemy/StatusEffects/IStatusEffect.cs`, `BaseStatusEffect.cs`, `ConcreteStatusEffects.cs` |
-| Projectile | `Scripts/Player/Projectile.cs`, `Scripts/Manager/ProjectilePool.cs` |
+| Projectile | `Scripts/Player/Projectile/Projectile.cs`, `Scripts/Manager/ProjectilePool.cs` |
 | Wave | `Scripts/Manager/WaveManager.cs`, `Assets/Resources/Data/dataWave.json` |
 | Cards | `Scripts/Card/CardManager.cs` (UI façade), `Scripts/Manager/CardManager.cs`; sole definition/balance source: `Assets/Resources/Data/Card/dataCard.json`; services: `CardDatabase`, `CardInventory`, `CardEquipmentService`, `CardRollService`, `CardUpgradeService`, `CardModifierService` (query façade); runtime: `Scripts/Card/Behavior/CardRuntimeManager.cs`, `CardBehaviorRegistry.cs`, `ICardBehavior.cs`, `Behavior/Implementations/*` |
 | Equipment | One entry-point: `Scripts/Equipment/IEquipmentService.cs` + `EquipmentService.cs`. Sub-services live in `Scripts/Equipment/`: `EquipmentSlotService`, `EquipmentPersistenceService`, `EquipmentDurabilityService`, `EquipmentAutoEquipService`, `EquipmentComparisonService`, `EquipmentComparer`, `EquipmentEffectService`, `EquipmentModifierService`, `EquipmentSetBonusService`, `EquipmentEventDispatcher`, `EquipmentVisualService`, `EquipmentStatCalculator`, `EquipmentAttributeData`, `AttributeWeightsConfig`, `RarityMechanicConfig`, `SlotIdentityService`, `EquipmentType` |
@@ -1176,7 +1176,7 @@ UI: `Scripts/Crafting/JobEntryUI.cs`, `Scripts/Controller/CraftingController.cs`
 | Concern | Owner | Sibling services | Data file |
 |---|---|---|---|
 | Player attack | `Scripts/Player/Player.cs` | `PlayerStats.cs`, `AuraCollider.cs` | `Player/dataPlayer.json` |
-| Projectile | `Scripts/Player/Projectile.cs` | `Scripts/Manager/ProjectilePool.cs` | `Player/dataPlayer.json` |
+| Projectile | `Scripts/Player/Projectile/Projectile.cs` | `Scripts/Manager/ProjectilePool.cs` | `Player/dataPlayer.json` |
 | Enemy | `Scripts/Enemy/EnemyAi.cs` | `EnemySpawner.cs`, `EnemyData.cs`, `EnemyStatisticsManager.cs` | `dataEnemy.json` |
 | Status | `Scripts/Enemy/EnemyStatusEffectController.cs` | `Scripts/Enemy/StatusEffects/IStatusEffect.cs`, `BaseStatusEffect.cs`, `ConcreteStatusEffects.cs` | none |
 | Wave | `Scripts/Manager/WaveManager.cs` | `Utilityku.WaveMultiplier` (single source), `dataWave.json` (`MAX_WAVE_PER_TIER=350`) | `dataWave.json` |

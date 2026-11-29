@@ -458,7 +458,7 @@ WaveManager.Instance.OnWaveCompleted += HandleWaveComplete;
 
 `ProgressionSpeed` and Enemy Balance query their equipped card values through `CardModifierService`; their values and level scaling are defined only in `Card/dataCard.json`. ProgressionSpeed scales active/inter-wave durations and spawn intervals. Enemy Balance adjusts the tier-aware minimum spawn interval.
 
-`WaveManager` dispatches `OnWaveStart` and `OnWaveComplete` to `CardRuntimeManager`. Death Reversal resets its once-per-wave use on wave start; Angel tracks immunity until wave completion; Crazy Gambler and Desperados resolve once on wave completion after their configured activation wave. Void Overlord deliberately keeps its timer across wave transitions.
+`WaveManager` dispatches `OnWaveStart` for the initial wave and every subsequent wave, and dispatches `OnWaveComplete` at the inter-wave transition. Death Reversal resets its once-per-wave use on wave start; Apocalypse Engine resets its accumulated bonuses on wave start; Angel tracks immunity until wave completion; Crazy Gambler and Desperados resolve once on wave completion after their configured activation wave. Void Overlord deliberately keeps its timer across wave transitions.
 
 Apex Evolution presents pending mutation choices through the canvas popup after its kill threshold. Chosen mutation modifiers and pending offers are battle-scoped and reset at `OnWaveStart`. World Breaker is the exception: its kill milestones are saved with the owned card and persist across waves and save/load. Celestial Arsenal's attack counter and used-weapon set persist across wave transitions while the card remains equipped.
 

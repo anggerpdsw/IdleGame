@@ -76,3 +76,44 @@ Template:
 - Verification: Confirmed 10 repository agent files (8 existing + 2 new) and 22 skill files (12 existing + 10 new), unique frontmatter names, required skill references, routing entries for all repository agents/new skills, and clean formatting for new files. `git diff --check` passed; it emitted only existing line-ending warnings. No gameplay code changed and no Unity tests were required.
 - Remaining issues: Existing modified/untracked worktree content was preserved and not audited as part of this agent/skill task. Unity runtime behavior is outside this documentation-only change.
 
+## 2026-11-29 - Card data and runtime audit
+- Request: Audit all 85 cards in `dataCard.json` against registered behavior, event dispatch, gameplay consumers, persistence, and descriptions; fix confirmed mismatches.
+- Systems: Card behavior/runtime, player attacks/projectile pooling, enemy damage attribution, enemy death effects, wave lifecycle, card save data, and card descriptions.
+- Files changed: Corrected affected Card behaviors and descriptions; added additive World Breaker progress fields to `OwnedCardData` and both `SaveManager` copy paths; corrected player-damage source classification in `EnemyAi`; synchronized `Card_Design.md`, `Wave_Design.md`, and `POINTS.md`; added focused EditMode regression cases.
+- Findings fixed: Death Momentum's duplicate kill callback; Overcharge's overwritten high-mana charge; Last Bullet's projectile-time state loss/evasion bypass; Echo Shot's ignored delay/target; Shrapnel stopping at a dead collider; Volatile Core's immediate player-centered burst; Overkill Conversion's missing ratio/level cap/free equip stack/repeated expiry decrement; World Breaker's missing persistence and excluded Bleed, Shrapnel, Blood Trail, and Pet damage sources; Feast or Famine and Death Momentum's fixed damage values; wave-start/reset subscriptions; and mismatched descriptions/stack limits for Elite/Boss Hunter, Crazy Gambler, Desperados, Storm Charger, Apocalypse Engine, World Breaker, and Apex Evolution.
+- Verification: Audited all 85 Card definitions and 49 registered behavior implementations. `dotnet build Assembly-CSharp.csproj --no-restore` succeeded with 5 warnings and 0 errors; `dataCard.json` parsed successfully; `git diff --check` passed. Unity EditMode tests were not executed: Unity batch mode could not acquire a licensing access token and test discovery found no matching runnable tests.
+- Decisions: Overkill Conversion uses `(overkill damage / enemy max HP) * 3%`, capped by the card's `CurrentValue` per kill and 30% total; one successful gain refreshes the 4-second shared duration. Last Bullet applies to one projectile (the first of the volley) and snapshots its card modifiers so pooled projectiles cannot inherit them.
+- Remaining issues: Unity EditMode and PlayMode runtime behavior remains unverified. The five build warnings are in existing UI/Projectile fields and were not changed as unrelated.
+
+## 2026-11-29 - Projectile stall recurrence
+- Request: Diagnose and fix projectiles stopping mid-flight across enemy, pet, and player attacks.
+- Systems: Shared `Projectile` movement/hit detection, pool initialization, and projectile lifecycle tests.
+- Files changed: `Assets/Scripts/Player/Projectile/Projectile.cs`, `Assets/Tests/EditMode/ProjectileAndRavagerLifecycleTests.cs`, `Assets/Resources/Data/Design/Projectile_Design.md`, `CLAUDE.md`, `FEATURE_REGISTRY.md`, `POINTS.md`, and this history.
+- Findings fixed: All projectile owners share the Bullet prefab and `Projectile` movement path. Movement now explicitly advances its kinematic Rigidbody2D with `MovePosition`; initialization synchronizes the Rigidbody2D position after pooled transform relocation; target-distance fallback resolves a shot at the configured hit radius if a trigger callback is missed, avoiding a stationary zero-direction shot.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. Added a focused EditMode regression for a projectile reaching a nearby enemy without a trigger callback. Unity EditMode/PlayMode tests were not run because the Unity batch process cannot acquire a licensing access token.
+- Remaining issues: Runtime confirmation across player, pet, and enemy projectiles remains necessary; the test runner limitation prevents execution here.
+
+## 2026-11-29 - Ravager stationary charge behavior
+- Request: Change Ravager to stop rather than chase and charge in a straight line toward the player's position captured at wind-up start.
+- Systems: Enemy AI charge state machine and Ravager regression coverage.
+- Files changed: `Assets/Scripts/Enemy/EnemyAi.cs`, `Assets/Tests/EditMode/ProjectileAndRavagerLifecycleTests.cs`, `Assets/Resources/Data/Design/Enemy_Design.md`, `FEATURE_REGISTRY.md`, `POINTS.md`, and this history.
+- Decisions: Ravager remains stationary outside attack range; charge starts when cooldown is ready, not when it reaches attack range. The direction remains locked at wind-up start, so the player can dodge during the telegraph. Existing JSON wind-up/dash/cooldown values and range-gated normal attacks remain unchanged.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `dataEnemy.json` Ravager charge fields parsed and `git diff --check` passed. Unity EditMode/PlayMode execution remains unavailable because the Unity batch process cannot acquire a licensing token.
+- Remaining issues: Confirm charge reach and contact damage in Play Mode.
+
+## 2026-11-29 - Projectile target and Ravager charge follow-up
+- Request: Fix recurring enemy projectiles that stop and ensure Ravager behaves like a straight-line arrow rather than continuing to follow the player.
+- Systems: Shared projectile target resolution and pooling; Ravager charge movement and knockback handling.
+- Files changed: `Assets/Scripts/Player/Projectile/Projectile.cs`, `Assets/Scripts/Enemy/EnemyAi.cs`, `Assets/Tests/EditMode/ProjectileAndRavagerLifecycleTests.cs`, projectile/enemy design docs, `FEATURE_REGISTRY.md`, `POINTS.md`, and this history.
+- Decisions: Enemy projectile targets resolve the Player component through the target hierarchy; an invalid target logs an explicit error and returns the projectile to its pool rather than allowing a zero-direction stall. Ravager snapshots the target point at wind-up, charges in the locked direction, and stops at that point or the configured duration cap. Knockback cannot redirect an active dash; a stun cancels wind-up and clears drift.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. A focused Unity EditMode run exited with code 1 before producing test results because the Unity licensing client reported that the access token was unavailable.
+- Remaining issues: Runtime confirmation of enemy projectile movement/hits, Ravager endpoint, and charge contact damage is still required; Unity tests need a usable editor licensing token.
+
+## 2026-11-29 - Crafting Meat cost rebalance
+- Request: Lower crafting Meat prices to reflect actual game income without changing other currencies, drops, feeding, or upgrade costs.
+- Systems: Shared crafting currency cost constants, rarity-scaled craft cost resolution, Meat income documentation.
+- Files changed: `Assets/Scripts/Utilities/GameConstants.cs`, `Assets/Resources/Data/Design/Crafting_Design.md`, `Assets/Resources/Data/Design/Economy_Design.md`, `Assets/Resources/Data/Design/POINTS.md`, and this history.
+- Decisions: Set rarity-1 base Meat costs to 500 (equipment), 50 (potion), and 300 (pet egg), approximately one, one-tenth, and three-fifths of the guaranteed 500-Meat daily reward. Preserve the existing linear rarity multiplier and count scaling; rarity 6 costs are 2,250/225/1,350. Gold, gems, recipe costs, materials, Meat drops, pet feeding, and upgrade costs remain unchanged. No constant-only test was added.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors; `dataConfigCrafting.json` parsed and rarity 1/6 totals were calculated from source constants and configured multipliers; scoped `git diff --check` passed.
+- Remaining issues: None expected; Unity runtime tests are unnecessary for this constants-only balance change.
+

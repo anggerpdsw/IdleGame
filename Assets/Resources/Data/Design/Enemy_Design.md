@@ -188,7 +188,7 @@ bool RollHit()
 
 ### 6.1 Ravager charge
 
-The charge behavior is selected by `EnemyData.HasCharge` and uses the charge fields in `dataEnemy.json`. A Ravager approaches normally until it enters its attack range, then stops and telegraphs. At the start of the wind-up it captures the direction to the player's current position; when the wind-up ends, it moves in that fixed straight direction at `moveSpeed × chargeSpeedMultiplier` for `chargeDuration`. Moving during the telegraph can therefore evade the line of attack. After the dash it waits for `chargeCooldown`, then resumes approaching and repeats.
+The charge behavior is selected by `EnemyData.HasCharge` and uses the charge fields in `dataEnemy.json`. A Ravager does not pursue the player with normal movement. It stays stationary while waiting for `chargeCooldown`, then stops and telegraphs even when the player is outside its attack range. At wind-up start it locks both the direction and the player's position; when the wind-up ends, it charges along that straight line at up to `moveSpeed × chargeSpeedMultiplier`, stopping at the locked position or when `chargeDuration` expires, whichever comes first. Its per-step speed is reduced as needed to stop at the locked point without overshooting. It does not steer toward the player's later position. Moving sideways during the telegraph can evade the locked line. After the dash it stops for `chargeCooldown` and repeats. Knockback cannot redirect an active dash; a stun cancels a pending wind-up and keeps the Ravager stationary. Normal attacks remain available only while the player is within attack range and the Ravager is not winding up or charging.
 
 Normal attacks are suppressed during wind-up and dash. A direct player collision can damage the player at most once per dash. A stun cancels a pending wind-up and delays the next attempt until the stun ends.
 
@@ -437,7 +437,7 @@ _healthBar.SetHealth(_currentHP / _maxHP);  // 0-1 range
 [ ] Enemy attacks at correct AttackSpeed
 [ ] Enemy damage applies to player HP
 [ ] Enemy takes damage from projectiles
-[ ] Ravager approaches, telegraphs, and charges along the locked direction
+[ ] Ravager stays stationary outside attack range, then charges toward the locked target point
 [ ] Ravager collision damage is applied at most once per charge
 [ ] Enemy health bar updates correctly
 [ ] Status effects apply (slow, stun, defense break)

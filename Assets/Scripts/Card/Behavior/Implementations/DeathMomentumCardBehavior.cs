@@ -18,7 +18,6 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         private const string AttackSpeedModifierId = "Card:DeathMomentum_AttackSpeed";
 
         private float _movementSpeedPerStackPercent;
-        private float _attackDamagePerStackPercent;
         private float _attackSpeedPerStackPercent;
         private int _maximumStacks;
         private float _stackDurationSeconds;
@@ -37,12 +36,18 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         {
             base.OnEquip(state);
             _movementSpeedPerStackPercent = GetParameter("MovementSpeedPerStackPercent", 3f);
-            _attackDamagePerStackPercent = GetParameter("AttackDamagePerStackPercent", 2f);
             _attackSpeedPerStackPercent = GetParameter("AttackSpeedPerStackPercent", 1f);
             _maximumStacks = Mathf.RoundToInt(GetParameter("MaximumStacks", 15f));
             _stackDurationSeconds = GetParameter("StackDurationSeconds", 6f);
             _stopLossPerSecond = GetParameter("StopLossPerSecond", 1f);
             _graceDurationSeconds = GetParameter("GraceDurationSeconds", 2f);
+            _currentStacks = 0;
+            _stackTimer = 0f;
+            _stopTimer = 0f;
+            _graceTimer = 0f;
+            _inGracePeriod = false;
+            _hasPosition = false;
+            _lastPosition = Vector3.zero;
 
             var player = PlayerClass.Instance;
             if (player != null)
@@ -52,16 +57,9 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             }
         }
 
-        public override void OnEnemyKilled(int count, string enemyType, string damageSource)
-        {
-            for (int i = 0; i < count; i++)
-            {
-                AddStack();
-            }
-        }
-
         public override void OnEnemyKilled(EnemyAi enemy, string damageSource)
         {
+            if (enemy == null) return;
             AddStack();
         }
 
@@ -134,6 +132,9 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
                 if (_stackTimer <= 0f)
                 {
                     _currentStacks = 0;
+                    _stackTimer = 0f;
+                    _stopTimer = 0f;
+                    _graceTimer = 0f;
                     _inGracePeriod = false;
                     ApplyModifiers();
                 }
@@ -152,7 +153,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             if (_currentStacks > 0)
             {
                 float moveSpeedBonus = _currentStacks * _movementSpeedPerStackPercent;
-                float attackDamageBonus = _currentStacks * _attackDamagePerStackPercent;
+                float attackDamageBonus = _currentStacks * GetCurrentValue();
                 float attackSpeedBonus = _currentStacks * _attackSpeedPerStackPercent;
 
                 var moveMod = new StatModifier
@@ -197,7 +198,11 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             ModifierManager.Instance.RemoveModifier(AttackDamageModifierId);
             ModifierManager.Instance.RemoveModifier(AttackSpeedModifierId);
             _currentStacks = 0;
+            _stackTimer = 0f;
+            _stopTimer = 0f;
+            _graceTimer = 0f;
             _inGracePeriod = false;
+            _hasPosition = false;
         }
 
         public override void OnUpgrade(CardRuntimeState state, int oldLevel, int newLevel)

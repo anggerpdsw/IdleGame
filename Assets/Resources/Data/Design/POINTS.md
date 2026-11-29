@@ -60,40 +60,43 @@ verify the current repository state before acting.
 
 ## Latest Handoff
 
-**Snapshot recorded:** 2026-11-28  
+**Snapshot recorded:** 2026-11-29
 **Repository:** `F:\UNITY\IdleGame`  
-**Branch / HEAD at inspection:** `main` / `e3e591c`
 
-### Card and architecture agent ecosystem
+### Crafting Meat cost rebalance
 
-- **Goal:** add exactly two repository agents for Card ownership and project
-  architecture/consistency, with focused skills and routing boundaries.
-- **Status:** complete. Added `card-system-specialist` and
-  `project-architecture-guardian`, six Card skills, and four distinct
-  architecture/ecosystem skills. Integrated them into `AGENT_ROUTING.md`,
-  Copilot instructions, the project orchestrator, and relevant specialist
-  instructions. Extended the existing `project-flow-consistency-audit` rather
-  than adding a duplicate audit framework.
-- **Decisions:** `project-orchestrator` remains the sole delivery coordinator.
-  Card owns Card-specific behavior/tuning; combat, progression, data/save, and
-  UI specialists retain their domains. The architecture guardian audits and
-  maintains ecosystem routing, but does not implement unapproved consolidation.
-- **Validation:** verified 10 agent files (8 existing + 2 new), 22 skill files
-  (12 existing + 10 new), unique frontmatter names, required references, and
-  routing entries. `git diff --check` passed with only line-ending warnings.
-  Card source coverage metadata matched the indexed generation; direct source
-  reads were used to confirm runtime ownership. No gameplay code changed, so no
-  Unity tests were run.
-- **Remaining work:** none for this documentation/agent task.
+**Goal:** Reduce crafting Meat costs in proportion to actual Meat income, with
+no changes to gold, gems, materials, Meat drops, pet feeding, or upgrade costs.
 
-### Worktree preservation
+**Status:** Implemented at the shared `GameConstants` base-cost owner. Equipment,
+potion, and pet egg costs are now 500/50/300 at rarity 1 and
+2,250/225/1,350 at rarity 6 (4.5x rarity multiplier). The guaranteed daily
+reward is 500 Meat; drops and idle income are supplementary and variable.
 
-Branch and `HEAD` were checked after the task. The worktree contains numerous
-pre-existing modified and untracked source, data, scene, art, and documentation
-files; they were preserved and not audited as part of this task. Re-run
-`git status --short --branch` before resuming and inspect exact diffs before
-editing any of them. The current agent/skill changes are in `.github/`, with
-this handoff in `Assets/Resources/Data/Design/POINTS.md`.
+**Files updated:** `GameConstants.cs`, `Crafting_Design.md`, `Economy_Design.md`,
+this handoff, and `.github/project-knowledge/TASK_HISTORY.md`.
+
+**Validation:** `dotnet build Assembly-CSharp.csproj --no-restore -m:1`
+succeeded with 5 existing warnings and 0 errors. `dataConfigCrafting.json`
+parsed successfully; rarity 1/6 outputs were calculated from the source
+constants and configured 1.0x/4.5x multipliers. Scoped `git diff --check`
+passed. No Unity runtime test was needed for this constants-only balance change.
+
+### Previous handoff: Ravager stationary charge
+
+**Goal:** Make Ravager stop instead of chasing, then charge straight toward the player's position captured at wind-up start.
+
+**Status:** Ravager behavior and regression coverage now match the requested stationary wind-up / straight charge behavior. C# build and format checks passed; Unity runtime verification is unavailable.
+
+**Behavior:** The Ravager no longer applies normal seek movement while waiting or cooling down. It starts its wind-up when the charge cooldown is ready even if the player is outside attack range, locks the direction at wind-up start, charges on that line for the configured duration, then stops for cooldown. Regular attacks remain range-gated and are suppressed during wind-up and charge.
+
+**Files updated:** `EnemyAi.cs`, `ProjectileAndRavagerLifecycleTests.cs`, `Enemy_Design.md`, `FEATURE_REGISTRY.md`, `TASK_HISTORY.md`, and this handoff.
+
+**Validation:** `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `dataEnemy.json` charge values parsed; `git diff --check` passed. The EditMode test asserts no chase outside `AttackRange`, locked wind-up direction, and stationary cooldown, but Unity test execution remains unverified because batch mode cannot acquire a licensing token.
+
+**Follow-up (2026-11-29):** Ravager charge snapshots the target point and limits each physics step to the remaining straight-line distance, stopping at that point or the configured duration cap. Knockback cannot push it during an active dash. Enemy projectile hit resolution checks the Player component through the target hierarchy; malformed targets are logged and pooled instead of leaving a zero-direction projectile active.
+
+**Follow-up validation:** `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. The focused Unity EditMode command exited with code 1 before producing test results because the licensing client reported an unavailable access token. Retry Unity EditMode/PlayMode validation when licensing is available. Preserve unrelated pre-existing modifications in the worktree.
 
 ## Checkpoint Template
 

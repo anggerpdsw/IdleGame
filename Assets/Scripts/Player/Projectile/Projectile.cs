@@ -84,6 +84,10 @@ namespace IdleDefenseSurvival.Player
         private bool _isMultiShoot = false;  // Track apakah projectile ini dari multi-shoot
         private bool _isEnemyDied = false;  // Track apakah enemy sudah Die
         private bool _isInfiniteArsenal;
+        private bool _isLastBullet;
+        private bool _lastBulletGuaranteedHit;
+        private float _lastBulletDamageMultiplier = 1f;
+        private float _lastBulletCriticalChanceBonus;
         private float _lifetimeTimer;
 
         // Track enemies yang sudah terkena oleh projectile ini (untuk bounce chain)
@@ -148,6 +152,10 @@ namespace IdleDefenseSurvival.Player
 
             _isEnemyDied = false;
             _isInfiniteArsenal = false;
+            _isLastBullet = false;
+            _lastBulletGuaranteedHit = false;
+            _lastBulletDamageMultiplier = 1f;
+            _lastBulletCriticalChanceBonus = 0f;
             _lifetimeTimer = 0f;
             _pierceCount = 0; // reset pierce tracker
             _isPiercing = false;
@@ -175,6 +183,7 @@ namespace IdleDefenseSurvival.Player
         {
             _isEnemyDied = false;
             _lifetimeTimer = 0f;
+            _rb.position = transform.position;
             EnemyDeathHandler.OnEnemyKilled -= OnEnemyKilledHandler;
             EnemyDeathHandler.OnEnemyKilled += OnEnemyKilledHandler;
         }
@@ -184,6 +193,7 @@ namespace IdleDefenseSurvival.Player
             _enemyLayerMask = LayerMask.GetMask("Enemy");
 
             _rb = GetComponent<Rigidbody2D>();
+            _rb.bodyType = RigidbodyType2D.Kinematic;
             _rb.gravityScale = 0f;
             _rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
 
@@ -211,7 +221,11 @@ namespace IdleDefenseSurvival.Player
             Player player,
             float damageMultiplier,
             bool isMultiShoot = false,
-            bool isInfiniteArsenal = false)
+            bool isInfiniteArsenal = false,
+            bool isLastBullet = false,
+            bool lastBulletGuaranteedHit = false,
+            float lastBulletDamageMultiplier = 1f,
+            float lastBulletCriticalChanceBonus = 0f)
         {
             _owner = ProjectileOwner.Player;
             SetProjectileSprite(_playerBulletSprite);
@@ -222,6 +236,10 @@ namespace IdleDefenseSurvival.Player
             _damageMultiplier = damageMultiplier;
             _isMultiShoot = isMultiShoot;
             _isInfiniteArsenal = isInfiniteArsenal;
+            _isLastBullet = isLastBullet;
+            _lastBulletGuaranteedHit = lastBulletGuaranteedHit;
+            _lastBulletDamageMultiplier = lastBulletDamageMultiplier;
+            _lastBulletCriticalChanceBonus = lastBulletCriticalChanceBonus;
             _startPosition = transform.position;
             _baseDamage = PlayerStatsManager.Instance.GetStat(SkillType.AttackDamage);
             _baseKnockbackForce = PlayerStatsManager.Instance.GetStat(SkillType.KnockbackForce);
@@ -297,6 +315,7 @@ namespace IdleDefenseSurvival.Player
             }
 
             if (_hasHit) return;
+            if (!_isReturning && TryHitTargetByDistance()) return;
 
             // Kompensasi Time.timeScale: bagi speed dengan timeScale supaya
             // kecepatan visual tetap konsisten di semua game speed (0.5x-7.5x).
@@ -329,11 +348,56 @@ namespace IdleDefenseSurvival.Player
                 return;
             }
 
-            _rb.linearVelocity = direction * effectiveSpeed;
+            _rb.MovePosition(_rb.position + direction * effectiveSpeed * Time.fixedDeltaTime);
 
             // Rotate to face direction of movement
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;
             transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        private bool TryHitTargetByDistance()
+        {
+            if (_target == null)
+            {
+                return false;
+            }
+
+            if (((Vector2)_target.position - _rb.position).sqrMagnitude > _hitRadius * _hitRadius)
+                return false;
+
+            if (_owner == ProjectileOwner.Enemy)
+            {
+                if (TryGetTargetPlayer(out Player player))
+                    EnemyHitPlayer(player);
+                else
+                    ReturnForInvalidTarget("Player");
+                return true;
+            }
+
+            if (_target.TryGetComponent<EnemyAi>(out _))
+                HitTarget();
+            else
+                ReturnForInvalidTarget(nameof(EnemyAi));
+            return true;
+        }
+
+        private bool TryGetTargetPlayer(out Player player)
+        {
+            player = _target != null ? _target.GetComponent<Player>() : null;
+            if (player == null && _target != null)
+                player = _target.GetComponentInParent<Player>();
+            if (player == null && _target != null)
+                player = _target.GetComponentInChildren<Player>();
+
+            return player != null;
+        }
+
+        private void ReturnForInvalidTarget(string expectedComponent)
+        {
+            Debug.LogError(
+                $"[Projectile] {_owner} projectile target '{_target.name}' has no {expectedComponent} component; returning it to the pool.",
+                this);
+            ReturnToPool();
         }
 
         private void Update()
@@ -460,10 +524,12 @@ namespace IdleDefenseSurvival.Player
                     // collision would destroy them immediately at the spawn position.
                     bool hitAssignedTarget = _target != null &&
                         (collision.transform == _target || collision.transform.IsChildOf(_target));
-                    if (hitAssignedTarget && _target.TryGetComponent(out Player player))
-                    {
+                    if (!hitAssignedTarget) break;
+
+                    if (TryGetTargetPlayer(out Player player))
                         EnemyHitPlayer(player);
-                    }
+                    else
+                        ReturnForInvalidTarget("Player");
                     break;
             }
         }
@@ -622,7 +688,7 @@ namespace IdleDefenseSurvival.Player
                             damage: petDamage,
                             type: DamageType.Normal,
                             crit: CriticalType.None,
-                            source: $"Pet_{_pet.PetId}"
+                            source: $"{_pet.PetId}"
                         )
                         {
                             Element = _petElement
@@ -657,10 +723,10 @@ namespace IdleDefenseSurvival.Player
                         float critDMG = PlayerStatsManager.Instance.GetStat(SkillType.CriticalDamage);
 
                         // LastBullet override
-                        if (_player.GetNextAttackGuaranteedHit())
+                        if (_isLastBullet)
                         {
-                            hitDamageMultiplier *= _player.GetNextAttackDamageMultiplier();
-                            crit += _player.GetNextAttackCriticalChanceBonus();
+                            hitDamageMultiplier *= _lastBulletDamageMultiplier;
+                            crit += _lastBulletCriticalChanceBonus;
                         }
 
                         // InfiniteArsenal: force 100% crit
@@ -754,7 +820,9 @@ namespace IdleDefenseSurvival.Player
                             DefenseBreakDuration = _defenseBreakDuration
                         };
                         
-                        float actualDamage = enemy.TakeDamage(damageData);
+                        float actualDamage = enemy.TakeDamage(
+                            damageData,
+                            canEvade: !_isLastBullet || !_lastBulletGuaranteedHit);
                         if (actualDamage <= 0f)
                         {
                             ReturnToPool();

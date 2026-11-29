@@ -1,4 +1,6 @@
 using System;
+using IdleDefenseSurvival.Card;
+using IdleDefenseSurvival.Data;
 
 namespace IdleDefenseSurvival.Card.Behavior.Implementations
 {
@@ -13,15 +15,9 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         public override void OnEquip(CardRuntimeState state)
         {
             base.OnEquip(state);
-            _stacks = 0;
-            _killProgress = 0;
-        }
-
-        public override void OnUnequip(CardRuntimeState state)
-        {
-            base.OnUnequip(state);
-            _stacks = 0;
-            _killProgress = 0;
+            OwnedCardData ownedCard = CardInventory.Instance?.GetOwnedCard(state.CardId);
+            _stacks = Math.Max(0, ownedCard?.WorldBreakerStacks ?? 0);
+            _killProgress = Math.Max(0, ownedCard?.WorldBreakerKillProgress ?? 0);
         }
 
         public override void OnEnemyKilled(int count, string enemyType, string damageSource)
@@ -35,6 +31,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             long stacksGained = totalProgress / killsPerStack;
             _killProgress = (int)(totalProgress % killsPerStack);
             _stacks = (int)Math.Min(int.MaxValue, (long)_stacks + stacksGained);
+            PersistProgress();
         }
 
         public float GetDamageMultiplier()
@@ -55,13 +52,15 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
 
         public int GetStackCount() => _stacks;
 
-        private static bool IsPlayerOwnedKill(string damageSource)
+        private void PersistProgress()
         {
-            return Enum.TryParse(damageSource, true, out DamageSource _)
-                || damageSource == "Overkill"
-                || damageSource == "ChainReactionExplosion"
-                || damageSource == "LawOfCollapse"
-                || damageSource == "Player";
+            OwnedCardData ownedCard = CardInventory.Instance?.GetOwnedCard(CardId);
+            if (ownedCard == null) return;
+
+            ownedCard.WorldBreakerStacks = _stacks;
+            ownedCard.WorldBreakerKillProgress = _killProgress;
+            CardInventory.Instance.MarkDirty();
         }
+
     }
 }

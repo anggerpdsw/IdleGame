@@ -18,7 +18,7 @@
 
 ## 1. Projectile Identity
 
-**Owner:** `Scripts/Player/Projectile.cs`
+**Owner:** `Scripts/Player/Projectile/Projectile.cs`
 
 **Purpose:** Deliver player's attack damage to target enemy.
 
@@ -32,13 +32,13 @@
 
 **Pooling:** `Scripts/Manager/ProjectilePool.cs` — reuse instances, avoid Instantiate/Destroy spam.
 
-The projectile checks target availability during both physics and frame updates. This is important for enemies such as the Necromancer that are deactivated rather than destroyed: their `Transform` can remain non-null after death. Retargeting a bounce or pierce clears the previous target's death state. The Bullet prefab also returns any still-active projectile after its configured three-second lifetime.
+The projectile checks target availability during both physics and frame updates. This is important for enemies such as the Necromancer that are deactivated rather than destroyed: their `Transform` can remain non-null after death. Retargeting a bounce or pierce clears the previous target's death state. Enemy projectile target resolution supports the player component on the target, its parent, or its children. If a target is reached but does not contain the expected receiver component, the projectile logs the invalid target and returns to the pool instead of remaining stationary at a zero direction. The Bullet prefab also returns any still-active projectile after its configured three-second lifetime.
 
 ---
 
 ## 2. Spawning
 
-**Spawner:** `Player.cs` calls `ProjectilePool.Get()`
+**Spawner:** `PlayerCombatController.cs`, `EnemyAi.cs`, `BasicAttackAction.cs`, `VoidBolt.cs`, and `TankInstance.cs` acquire projectiles through `ProjectilePool.Get()`.
 
 **Initialization:**
 
@@ -69,10 +69,10 @@ public void Initialize(
 
 ## 3. Movement
 
-**Simple homing:**
+**Kinematic homing:**
 
 ```csharp
-void Update()
+void FixedUpdate()
 {
     if (_target == null)
     {
@@ -81,13 +81,13 @@ void Update()
     }
     
     Vector2 direction = (_target.position - transform.position).normalized;
-    transform.position += (Vector3)direction * _speed * Time.deltaTime;
+    _rb.MovePosition(_rb.position + direction * _speed * Time.fixedDeltaTime);
 }
 ```
 
 **Speed:** Read from `ProjectileSpeed` stat or hardcoded constant.
 
-**No physics movement** — direct position manipulation is cheaper for pooled projectiles.
+The shared Bullet prefab uses a kinematic `Rigidbody2D`. Movement uses `MovePosition` in `FixedUpdate`; target-distance detection also resolves a shot inside `_hitRadius` if a trigger callback is missed, preventing a zero-direction projectile from remaining active.
 
 ---
 

@@ -114,6 +114,7 @@ namespace IdleDefenseSurvival.Card.Behavior
         /// Called when player attacks.
         /// </summary>
         void OnPlayerAttack();
+        void OnPlayerAttack(Transform target);
 
         /// <summary>
         /// Called when the player lands a critical hit.
@@ -171,6 +172,7 @@ namespace IdleDefenseSurvival.Card.Behavior
         public virtual void OnEnemyKilled(EnemyAi enemy, string damageSource) { }
         public virtual void OnPlayerLifeSteal(float healAmount, float currentHp, float maxHp) { }
         public virtual void OnPlayerAttack() { }
+        public virtual void OnPlayerAttack(Transform target) => OnPlayerAttack();
 
         public virtual void OnCriticalHit(bool isCriticalHit, float damage, Vector2 position) { }
         public virtual void Update(float deltaTime) { }
@@ -185,6 +187,15 @@ namespace IdleDefenseSurvival.Card.Behavior
         protected float GetParameter(string key, float defaultValue = 0f)
         {
             return _definition?.GetParameter(key, defaultValue) ?? defaultValue;
+        }
+
+        protected static bool IsPlayerOwnedKill(string damageSource)
+        {
+            return Enum.TryParse(damageSource, true, out IdleDefenseSurvival.DamageSource _)
+                || damageSource == "Overkill"
+                || damageSource == "ChainReactionExplosion"
+                || damageSource == "LawOfCollapse"
+                || damageSource == "Player";
         }
     }
 

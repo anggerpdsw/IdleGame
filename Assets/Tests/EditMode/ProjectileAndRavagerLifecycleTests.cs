@@ -102,14 +102,55 @@ namespace IdleDefenseSurvival.Tests
         }
 
         [Test]
-        public void RavagerApproachesThenTelegraphsAndChargesTowardLockedPosition()
+        public void Projectile_ReturnsToPoolWhenItReachesTargetWithoutTriggerCallback()
+        {
+            _targetObject = new GameObject("NearbyEnemy");
+            _targetObject.AddComponent<Rigidbody2D>();
+            _targetObject.AddComponent<EnemyAi>();
+            _targetObject.transform.position = _projectile.transform.position + Vector3.right * 0.1f;
+            SetField(_projectile, "_target", _targetObject.transform);
+
+            ProjectileFixedUpdate.Invoke(_projectile, null);
+
+            Assert.IsFalse(_projectile.gameObject.activeSelf);
+            Assert.AreEqual(0, _pool.GetStats().active);
+        }
+
+        [Test]
+        public void EnemyProjectileReturnsToPoolWhenTargetHasNoPlayerComponent()
+        {
+            _targetObject = new GameObject("InvalidPlayerTarget");
+            SetField(_projectile, "_owner", ProjectileOwner.Enemy);
+            SetField(_projectile, "_target", _targetObject.transform);
+            string loggedError = null;
+            Application.LogCallback captureError = (message, _, type) =>
+            {
+                if (type == LogType.Error)
+                    loggedError = message;
+            };
+            Application.logMessageReceived += captureError;
+
+            try
+            {
+                ProjectileFixedUpdate.Invoke(_projectile, null);
+            }
+            finally
+            {
+                Application.logMessageReceived -= captureError;
+            }
+
+            Assert.AreEqual(
+                "[Projectile] Enemy projectile target 'InvalidPlayerTarget' has no Player component; returning it to the pool.",
+                loggedError);
+            Assert.IsFalse(_projectile.gameObject.activeSelf);
+            Assert.AreEqual(0, _pool.GetStats().active);
+        }
+
+        [Test]
+        public void RavagerStopsOutsideAttackRangeAndChargesTowardWindupPosition()
         {
             CreateRavager();
             _playerObject.transform.position = new Vector3(4f, 0f, 0f);
-            EnemyFixedUpdate.Invoke(_ravager, null);
-            Assert.Greater(_ravagerBody.linearVelocity.x, 0f);
-
-            _playerObject.transform.position = new Vector3(2f, 0f, 0f);
             EnemyFixedUpdate.Invoke(_ravager, null);
             Assert.IsTrue(GetField<bool>(_ravager, "_isChargingUp"));
             Assert.AreEqual(Vector2.zero, _ravagerBody.linearVelocity);
@@ -119,8 +160,38 @@ namespace IdleDefenseSurvival.Tests
             EnemyFixedUpdate.Invoke(_ravager, null);
 
             Assert.IsTrue(GetField<bool>(_ravager, "_isCharging"));
+            Assert.AreEqual(new Vector2(4f, 0f), GetField<Vector2>(_ravager, "_chargeTargetPosition"));
             Assert.That(_ravagerBody.linearVelocity.x, Is.EqualTo(8f).Within(0.01f));
             Assert.That(_ravagerBody.linearVelocity.y, Is.EqualTo(0f).Within(0.01f));
+            Assert.That(GetField<float>(_ravager, "_chargeEndTime") - Time.time, Is.EqualTo(2f).Within(0.02f));
+
+            _ravagerBody.position = new Vector2(3.95f, 0f);
+            EnemyFixedUpdate.Invoke(_ravager, null);
+            Assert.That(
+                _ravagerBody.linearVelocity.x,
+                Is.EqualTo(0.05f / Time.fixedDeltaTime).Within(0.01f));
+            Assert.AreEqual(0f, _ravagerBody.linearVelocity.y);
+
+            _ravagerBody.position = new Vector2(4f, 0f);
+            EnemyFixedUpdate.Invoke(_ravager, null);
+
+            Assert.IsFalse(GetField<bool>(_ravager, "_isCharging"));
+            Assert.AreEqual(Vector2.zero, _ravagerBody.linearVelocity);
+        }
+
+        [Test]
+        public void RavagerKnockbackCancelsWindupWithoutMovingIt()
+        {
+            CreateRavager();
+            _playerObject.transform.position = new Vector3(4f, 0f, 0f);
+            EnemyFixedUpdate.Invoke(_ravager, null);
+            Assert.IsTrue(GetField<bool>(_ravager, "_isChargingUp"));
+
+            _ravager.ApplyKnockback(Vector2.left, 5f);
+            EnemyFixedUpdate.Invoke(_ravager, null);
+
+            Assert.IsFalse(GetField<bool>(_ravager, "_isChargingUp"));
+            Assert.AreEqual(Vector2.zero, _ravagerBody.linearVelocity);
         }
 
         private void CreateProjectilePool()
@@ -160,6 +231,9 @@ namespace IdleDefenseSurvival.Tests
             SetField(_ravager, "_chargeDuration", 2f);
             SetField(_ravager, "_chargeSpeedMultiplier", 8f);
             SetField(_ravager, "_lastFixedUpdateTime", Time.time - 1f);
+            GameObject dizzyEffect = new GameObject("DizzyEffect");
+            dizzyEffect.transform.SetParent(_ravagerObject.transform);
+            SetField(_ravager, "_dizzyEffect", dizzyEffect);
         }
 
         private static void SetField<T>(object target, string fieldName, T value)

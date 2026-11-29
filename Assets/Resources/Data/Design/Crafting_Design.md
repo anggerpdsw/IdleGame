@@ -2,7 +2,7 @@
 
 **Purpose:** Item creation pipeline, recipe validation, queue management, crafting modifiers, persistence.
 
-**Last Updated:** 2026-09-16
+**Last Updated:** 2026-11-29
 
 ---
 
@@ -12,7 +12,7 @@
 - [Herb_Design.md](./Herb_Design.md) — potion ingredients
 - [Equipment_Design.md](./Equipment_Design.md) — crafted equipment
 - [Consumable_Design.md](./Consumable_Design.md) — crafted potions
-- [Economy_Design.md](./Economy_Design.md) — gold costs
+- [Economy_Design.md](./Economy_Design.md) — crafting currency income and costs
 - [Modifier_Design.md](./Modifier_Design.md) — stat calculation
 - [VIP_Design.md](./VIP_Design.md) — VIP speed multiplier
 - [SaveManager_Design.md](./SaveManager_Design.md) — queue persistence
@@ -95,6 +95,23 @@ Null, empty, or whitespace IDs return an empty list. This is an ingredient looku
 not an output lookup: `CraftRecipeData` has no `ResultItemId` field. Output identity
 is handled separately by `CraftRewardService` (equipment currently derives its ID
 from `DisplayName`; potions use `PotionType` and `Rarity`).
+
+### Currency costs
+
+`GameConstants` is the authoritative source for base crafting currency costs;
+`CraftCostResolver` applies the configured rarity multiplier and requested
+craft count. Meat costs are:
+
+| Category | Rarity 1 (1.0x) | Rarity 6 (4.5x) |
+|---|---:|---:|
+| Equipment | 500 | 2,250 |
+| Potion | 50 | 225 |
+| Pet egg | 300 | 1,350 |
+
+These are approximately one, one-tenth, and three-fifths of the guaranteed
+500-Meat daily reward at rarity 1. Rarity scaling and craft-count scaling remain
+linear. This rebalance changes only Meat; base gold, gems, recipe costs,
+materials, and upgrade costs are unchanged.
 
 ---
 
@@ -541,3 +558,4 @@ public class CraftingSaveData
 | Date | Change | Reason |
 |------|--------|--------|
 | 2026-09-16 | Initial design doc | Documentation refactor |
+| 2026-11-29 | Reduced base Meat costs for equipment, potions, and pet eggs; documented rarity-scaled totals | Align crafting with daily Meat income |

@@ -20,7 +20,8 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
         private float _attackDamageBonusPercent;
         private float _durationSeconds;
 
-        private bool _wasHighMana = false;
+        private bool _isHighMana;
+        private bool _hasHighManaCharge;
         private bool _lowManaEffectActive = false;
         private float _lowManaEffectTimer = 0f;
 
@@ -32,6 +33,10 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             _attackSpeedBonusPercent = GetCurrentValue();
             _attackDamageBonusPercent = _attackSpeedBonusPercent * GetParameter("AttackDamageBonusPercent", 1.91f);
             _durationSeconds = GetParameter("DurationSeconds", 4f);
+            _isHighMana = false;
+            _hasHighManaCharge = false;
+            _lowManaEffectActive = false;
+            _lowManaEffectTimer = 0f;
         }
 
         public override void Update(float deltaTime)
@@ -50,15 +55,19 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             bool isLowMana = manaPercent <= _lowManaThresholdPercent;
 
             // Handle high mana attack speed bonus
-            if (isHighMana != _wasHighMana)
+            if (isHighMana != _isHighMana)
             {
-                _wasHighMana = isHighMana;
+                _isHighMana = isHighMana;
                 UpdateAttackSpeedModifier(isHighMana);
             }
 
+            if (isHighMana)
+                _hasHighManaCharge = true;
+
             // Handle low mana: convert charge to attack damage bonus
-            if (isLowMana && _wasHighMana && !_lowManaEffectActive)
+            if (isLowMana && _hasHighManaCharge && !_lowManaEffectActive)
             {
+                _hasHighManaCharge = false;
                 ActivateLowManaEffect();
             }
 
@@ -119,11 +128,18 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             base.OnUnequip(state);
             ModifierManager.Instance.RemoveModifier(AttackSpeedModifierId);
             ModifierManager.Instance.RemoveModifier(AttackDamageModifierId);
+            _isHighMana = false;
+            _hasHighManaCharge = false;
+            _lowManaEffectActive = false;
+            _lowManaEffectTimer = 0f;
         }
 
         public override void OnUpgrade(CardRuntimeState state, int oldLevel, int newLevel)
         {
             base.OnUpgrade(state, oldLevel, newLevel);
+            _attackSpeedBonusPercent = GetCurrentValue();
+            _attackDamageBonusPercent = _attackSpeedBonusPercent
+                * GetParameter("AttackDamageBonusPercent", 1.91f);
             // Reapply modifiers with new values
             var player = PlayerClass.Instance;
             if (player != null)
@@ -134,6 +150,9 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
                 {
                     float manaPercent = currentMana / maxMana * 100f;
                     bool isHighMana = manaPercent >= _highManaThresholdPercent;
+                    _isHighMana = isHighMana;
+                    if (isHighMana)
+                        _hasHighManaCharge = true;
                     UpdateAttackSpeedModifier(isHighMana);
 
                     if (_lowManaEffectActive)
@@ -152,7 +171,7 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
                 float fill = _durationSeconds > 0f ? _lowManaEffectTimer / _durationSeconds : 1f;
                 return new CardHUDData(GetCardIcon(), $"{_lowManaEffectTimer:F1}s", fill);
             }
-            if (_wasHighMana)
+            if (_isHighMana)
                 return new CardHUDData(GetCardIcon(), "⚡", 1f);
             return new CardHUDData(GetCardIcon(), string.Empty, 1f);
         }

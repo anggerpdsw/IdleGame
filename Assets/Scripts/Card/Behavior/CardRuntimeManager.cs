@@ -175,7 +175,10 @@ namespace IdleDefenseSurvival.Card.Behavior
             });
 
         public void DispatchPlayerAttack()
-            => Dispatch(CardEventType.OnPlayerAttack, b => b.OnPlayerAttack());
+            => DispatchPlayerAttack(null);
+
+        public void DispatchPlayerAttack(Transform target)
+            => Dispatch(CardEventType.OnPlayerAttack, b => b.OnPlayerAttack(target));
 
         public void DispatchPlayerDamaged(float damage, float currentHp, float maxHp)
             => Dispatch(CardEventType.OnPlayerDamaged, b => b.OnPlayerDamaged(damage, currentHp, maxHp));

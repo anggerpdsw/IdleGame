@@ -132,8 +132,8 @@ ExpReward = BaseExp × WaveMultiplier
 ### 4.4 Idle Rewards
 
 **Offline accumulation** (see `IdleReward_Design.md`):
-- Gold (formula: 15 × tierMultiplier × waveMultiplier × minutes × rewardMultiplier)
-- Meat (Gold / 30)
+- Gold (formula: 1.5 × tierMultiplier × waveMultiplier × minutes × rewardMultiplier)
+- Meat (calculated idle gold reward ÷ 131.7, rounded to the nearest integer)
 
 **Granted via:** `IdleRewardManager.ClaimReward()` → `EconomyService.AddCurrency()`
 

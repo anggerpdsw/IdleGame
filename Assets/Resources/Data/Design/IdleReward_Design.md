@@ -89,11 +89,11 @@ int totalWaveProgress = (highestTier - 1) * MAX_WAVE_PER_TIER + highestWaveInTie
 // Wave multiplier: 1.0 + (totalWaveProgress / MAX_WAVE_PER_TIER)
 float waveMultiplier = 1.0f + (float)totalWaveProgress / MAX_WAVE_PER_TIER;
 
-// Tier multiplier: 1.35^(tier - 1)
-float tierMultiplier = Mathf.Pow(1.35f, highestTier - 1);
+// Tier multiplier: 1.25^(tier - 1)
+float tierMultiplier = Mathf.Pow(1.25f, highestTier - 1);
 
 // Gold per minute
-float goldPerMinute = 15.0f * tierMultiplier * waveMultiplier;
+float goldPerMinute = 1.5f * tierMultiplier * waveMultiplier;
 
 // Total gold
 float minutes = GetAccumulatedSeconds() / 60f;
@@ -103,8 +103,8 @@ return gold;
 ```
 
 **Key points:**
-- Base rate: **15 gold/minute**
-- Tier multiplier: **1.35^(tier-1)** (exponential)
+- Base rate: **1.5 gold/minute**
+- Tier multiplier: **1.25^(tier-1)** (exponential)
 - Wave multiplier: **1.0 + (progress / 350)**
 - Uses **highest tier/wave reached**, not current
 
@@ -112,29 +112,32 @@ return gold;
 - Tier 2, Wave 100
 - totalWaveProgress = (2-1)×350 + 100 = **450**
 - waveMultiplier = 1.0 + 450/350 = **2.286**
-- tierMultiplier = 1.35^(2-1) = **1.35**
-- goldPerMinute = 15 × 1.35 × 2.286 = **46.3 gold/min**
-- Offline 2h (120 min) = 46.3 × 120 = **5,556 gold**
+- tierMultiplier = 1.25^(2-1) = **1.25**
+- goldPerMinute = 1.5 × 1.25 × 2.286 = **4.286 gold/min**
+- Offline 2h (120 min) = 4.286 × 120 = **514 gold**
 
 ---
 
 ## 5. Meat Formula
 
-**Simple ratio:**
+**Verified from `IdleRewardManager.CalculateMeatReward`:**
 
 ```csharp
-public int CalculateMeatReward()
+public long CalculateMeatReward()
 {
     long gold = CalculateGoldReward();
-    return Mathf.RoundToInt(gold / 30f);
+    return Mathf.RoundToInt(gold / 131.7f);
 }
 ```
 
-**Meat = Gold / 30**. No separate scaling.
+Idle meat is the calculated gold reward divided by **131.7**, rounded to the nearest
+integer. At Tier 1, Wave 1, the 4-hour cap yields about **2.7 meat** before rounding
+and reward multipliers. This makes daily and mission rewards the larger predictable
+meat sources early in progression.
 
 **Example:**
 - Gold: 5,556
-- Meat: 5,556 / 30 = **185**
+- Meat: 514 / 131.7 = **4**
 
 ---
 

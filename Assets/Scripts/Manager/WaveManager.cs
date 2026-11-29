@@ -223,12 +223,9 @@ namespace IdleDefenseSurvival.Manager
             CardRuntimeManager.Instance?.DispatchWaveComplete(CurrentWave);
 
             // Notify Event System of wave completion
-            Core.ServiceLocator.EventService?.RegisterWaveCompleted();
+            ServiceLocator.EventService?.RegisterWaveCompleted();
 
-            // Card After wave 150, DispatchWaveComplete
-            if (CurrentWave > 150)
-                // Dispatch wave start event to CardRuntimeManager
-                CardRuntimeManager.Instance?.DispatchWaveStart(CurrentWave);
+            CardRuntimeManager.Instance?.DispatchWaveStart(CurrentWave);
 
             // Spawn Necromancer at wave multiples of 51
             // Guard: only spawn if spawner is ready and wave qualifies

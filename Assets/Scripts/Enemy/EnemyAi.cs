@@ -69,6 +69,7 @@ namespace IdleDefenseSurvival.Enemy
         private bool _isCharging;
         private float _chargeEndTime;
         private Vector2 _chargeDirection;
+        private Vector2 _chargeTargetPosition;
         private float _nextChargeTime;
         private bool _hasHitPlayerDuringCharge;
 
@@ -236,6 +237,9 @@ namespace IdleDefenseSurvival.Enemy
             if (_player == null) return;
             if (Time.time < _stuntEndTime)
             {
+                if (_hasChargeBehavior)
+                    _rb.linearVelocity = Vector2.zero;
+
                 if (_isChargingUp)
                 {
                     _isChargingUp = false;
@@ -254,11 +258,7 @@ namespace IdleDefenseSurvival.Enemy
                 float currentTime = Time.time;
 
                 if (_isCharging && currentTime >= _chargeEndTime)
-                {
-                    _isCharging = false;
-                    _rb.linearVelocity = Vector2.zero;
-                    _nextChargeTime = currentTime + (EnemyData?.chargeCooldown ?? 0f);
-                }
+                    EndCharge(currentTime);
 
                 if (_isChargingUp && currentTime >= _chargeWindupEndTime)
                 {
@@ -270,7 +270,26 @@ namespace IdleDefenseSurvival.Enemy
 
                 if (_isCharging)
                 {
-                    _rb.linearVelocity = _chargeDirection * (_moveSpeed * _chargeSpeedMultiplier);
+                    float distanceToTarget = Vector2.Dot(
+                        _chargeTargetPosition - _rb.position,
+                        _chargeDirection);
+                    if (distanceToTarget <= 0.01f)
+                    {
+                        EndCharge(currentTime);
+                        return;
+                    }
+
+                    float chargeSpeed = Mathf.Max(0f, _moveSpeed * _chargeSpeedMultiplier);
+                    if (chargeSpeed <= 0.0001f)
+                    {
+                        _rb.linearVelocity = Vector2.zero;
+                        return;
+                    }
+
+                    float stepSpeed = Mathf.Min(
+                        chargeSpeed,
+                        distanceToTarget / Time.fixedDeltaTime);
+                    _rb.linearVelocity = _chargeDirection * stepSpeed;
                     FaceChargeDirection();
                     return;
                 }
@@ -282,16 +301,9 @@ namespace IdleDefenseSurvival.Enemy
                     return;
                 }
 
-                if (currentTime >= _nextChargeTime && IsInAttackRange())
-                {
+                _rb.linearVelocity = Vector2.zero;
+                if (currentTime >= _nextChargeTime)
                     BeginChargeWindup(currentTime);
-                    return;
-                }
-
-                if (!ShouldFixedUpdate()) return;
-
-                ApplyMovement();
-                UpdateFacing();
                 return;
             }
 
@@ -326,9 +338,17 @@ namespace IdleDefenseSurvival.Enemy
             UpdateFacing();
         }
 
+        private void EndCharge(float currentTime)
+        {
+            _isCharging = false;
+            _rb.linearVelocity = Vector2.zero;
+            _nextChargeTime = currentTime + (EnemyData?.chargeCooldown ?? 0f);
+        }
+
         private void BeginChargeWindup(float currentTime)
         {
             Vector2 toPlayer = (Vector2)_player.position - _rb.position;
+            _chargeTargetPosition = _player.position;
             _chargeDirection = toPlayer.sqrMagnitude > 0.0001f
                 ? toPlayer.normalized
                 : (_spriteRenderer != null && _spriteRenderer.flipX ? Vector2.left : Vector2.right);
@@ -561,6 +581,7 @@ namespace IdleDefenseSurvival.Enemy
             _isCharging = false;
             _chargeEndTime = 0f;
             _chargeDirection = Vector2.zero;
+            _chargeTargetPosition = Vector2.zero;
             _nextChargeTime = 0f; // Ready to charge immediately on spawn
             _hasHitPlayerDuringCharge = false;
 
@@ -694,7 +715,12 @@ namespace IdleDefenseSurvival.Enemy
         private static bool IsPlayerDamageSource(string source)
         {
             if (Enum.TryParse(source, true, out DamageSource _)) return true;
-            return source == "Overkill" || source == "ChainReactionExplosion";
+            return source == "Overkill"
+                || source == "ChainReactionExplosion"
+                || source == "Bleed"
+                || source == "Shrapnel"
+                || source == "BloodTrail"
+                || (source != null && source.StartsWith("Pet_", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -739,6 +765,7 @@ namespace IdleDefenseSurvival.Enemy
             // ponytail: Undeath enemies immune to knockback
             if (EnemyData != null && EnemyData.role == Role.Undeath) return;
             if (_rb == null) return;
+            if (_hasChargeBehavior && _isCharging) return;
 
             _rb.linearVelocity = direction * force;
 

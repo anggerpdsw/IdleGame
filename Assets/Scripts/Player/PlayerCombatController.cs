@@ -20,6 +20,7 @@ namespace IdleDefenseSurvival.Player
         private int _shotIndex;
 
         public Transform CurrentTarget { get; private set; }
+        public bool NextAttackIsLastBullet { get; private set; }
         public bool NextAttackGuaranteedHit { get; private set; }
         public float NextAttackDamageMultiplier { get; private set; } = 1f;
         public float NextAttackCriticalChanceBonus { get; private set; }
@@ -49,6 +50,7 @@ namespace IdleDefenseSurvival.Player
             if (CardRuntimeManager.Instance?.GetBehavior("last_bullet")
                 is not LastBulletCardBehavior behavior) return;
 
+            NextAttackIsLastBullet = true;
             NextAttackGuaranteedHit = guaranteed;
             NextAttackDamageMultiplier = behavior.GetDamageMultiplier();
             NextAttackCriticalChanceBonus = behavior.GetCriticalChanceBonus();
@@ -59,7 +61,7 @@ namespace IdleDefenseSurvival.Player
             List<Transform> targets = FindTargets();
             if (targets.Count == 0) return;
 
-            CardRuntimeManager.Instance?.DispatchPlayerAttack();
+            CardRuntimeManager.Instance?.DispatchPlayerAttack(targets[0]);
 
             bool multi = Utilityku.Chance(
                 PlayerStatsManager.Instance.GetStat(SkillType.MultiShootChance));
@@ -68,6 +70,7 @@ namespace IdleDefenseSurvival.Player
             for (int i = 0; i < count; i++)
                 Fire(targets[i], i, multi);
 
+            NextAttackIsLastBullet = false;
             NextAttackGuaranteedHit = false;
             NextAttackDamageMultiplier = 1f;
             NextAttackCriticalChanceBonus = 0f;
@@ -111,7 +114,14 @@ namespace IdleDefenseSurvival.Player
                 GetSpawnPosition(index), Quaternion.identity);
 
             projectile.Initialize(
-                target, _player, index == 0 ? 1f : .77f, multi);
+                target,
+                _player,
+                index == 0 ? 1f : .77f,
+                multi,
+                isLastBullet: index == 0 && NextAttackIsLastBullet,
+                lastBulletGuaranteedHit: NextAttackGuaranteedHit,
+                lastBulletDamageMultiplier: NextAttackDamageMultiplier,
+                lastBulletCriticalChanceBonus: NextAttackCriticalChanceBonus);
         }
 
         public void SpawnBulletStormBurst()

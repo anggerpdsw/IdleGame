@@ -151,12 +151,5 @@ namespace IdleDefenseSurvival.Card.Behavior.Implementations
             CardRuntimeManager.Instance?.NotifyApexEvolutionChoicesUpdated();
         }
 
-        private static bool IsPlayerOwnedKill(string damageSource)
-        {
-            return Enum.TryParse(damageSource, true, out DamageSource _)
-                || damageSource == "Overkill"
-                || damageSource == "ChainReactionExplosion"
-                || damageSource == "LawOfCollapse";
-        }
     }
 }
