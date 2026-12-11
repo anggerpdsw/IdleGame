@@ -125,3 +125,10 @@ Template:
 - Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors. Unity Play Mode was not run; `git diff --check` still reports trailing whitespace in the pre-existing retry-button serialization in `Game.unity`.
 - Remaining issues: Verify the countdown appearance, scene reload, and speed restoration in Unity Play Mode.
 
+## 2026-12-11 - Preserve game speed across retry
+- Request: Retry and auto-retry must restore the player's last game speed instead of resetting to 1×.
+- Systems: Victory result, game speed controller, run completion reset.
+- Files changed: `Assets/Scripts/Controller/VictoryController.cs`, `Assets/Scripts/Controller/GameSpeedController.cs`, and wave/VIP design docs.
+- Decisions: Track the last speed applied by `GameSpeedController` in static state, because `WaveManager.EndRun` correctly resets `Time.timeScale` to 1×. Retry passes that stored speed through `SetSpeed`, which clamps to 7.5× for VIP and 5.5× for non-VIP.
+- Verification: C# build is required after the change; Unity Play Mode should verify defeat/win retry paths and VIP/non-VIP limits.
+

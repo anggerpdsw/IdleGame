@@ -57,7 +57,8 @@ namespace IdleDefenseSurvival.Controller
         {
             StopRetryCountdown();
             _isRetrying = false;
-            _speedBeforeCompletion = Time.timeScale;
+            if (_retry != null) _retry.interactable = true;
+            _speedBeforeCompletion = GameSpeedController.GetCurrentSpeed();
             _result = result;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
             if (result.State == WaveState.Defeat) {

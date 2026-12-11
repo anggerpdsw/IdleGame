@@ -62,7 +62,7 @@ if (utcNow.Ticks < _saveData.nextUnlockUtcTicks)
 
 **Effect:** Raises `GameSpeedController` max from **5.5×** → **7.5×**.
 
-**Auto-retry:** When a run ends, `VictoryController` uses this same flag to start a 10-second real-time countdown on the Retry button. If it expires, the Game scene restarts at Wave 1 in the same tier. Manual Retry skips the wait. The speed active before the run ended is restored after the scene reload.
+**Auto-retry:** When a run ends, `VictoryController` uses this same flag to start a 10-second real-time countdown on the Retry button. If it expires, the Game scene restarts at Wave 1 in the same tier. Manual Retry skips the wait. `GameSpeedController.GetCurrentSpeed()` preserves the last user-selected speed separately from `Time.timeScale`; retry restores 7.5× for VIP and 5.5× for non-VIP.
 
 **Integration (verified `GameSpeedController.CheckVIP`):**
 

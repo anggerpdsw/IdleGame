@@ -31,12 +31,14 @@ namespace IdleDefenseSurvival.Controller
 
         private int _speedIndex = 1;
         private static float? _speedToRestoreAfterRetry;
+        private static float _lastAppliedSpeed = 1f;
         private int MaxSpeedIndex => _isVip ? _vipMaxIndex : _normalMaxIndex;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatic()
         {
             _speedToRestoreAfterRetry = null;
+            _lastAppliedSpeed = 1f;
         }
 
         private void Start()
@@ -54,6 +56,8 @@ namespace IdleDefenseSurvival.Controller
         {
             _speedToRestoreAfterRetry = speed;
         }
+
+        public static float GetCurrentSpeed() => _lastAppliedSpeed;
 
         public void IncreaseSpeed()
         {
@@ -114,6 +118,7 @@ namespace IdleDefenseSurvival.Controller
         private void ApplySpeed()
         {
             float speed = _speedOptions[_speedIndex];
+            _lastAppliedSpeed = speed;
             Time.timeScale = speed;
             UpdateLabel();
         }
