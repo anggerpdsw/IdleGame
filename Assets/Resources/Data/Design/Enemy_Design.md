@@ -75,7 +75,7 @@
 FinalStat = BaseStat × WaveMultiplier × TierMultiplier
 ```
 
-**Base health rebalance (2026-12-11):** Every enemy `health` value in `dataEnemy.json` was divided by 1.973 to reduce early Tier 1 time-to-kill. Wave/tier health multipliers are unchanged; the adjusted base health is still scaled at spawn. Existing gold/meat bonuses that depend on scaled health continue to use their current formulas and will reflect the adjusted HP.
+**Base health rebalance (2026-12-11):** Every enemy `health` value in `dataEnemy.json` was divided by 1.37 in the latest balance pass. It follows an earlier base-health division of 1.973, so the combined base-health reduction is `1.973 × 1.37` (approximately 2.70301). Wave/tier health multipliers are unchanged; the adjusted base health is still scaled at spawn. Existing gold/meat bonuses that depend on scaled health continue to use their current formulas and will reflect the adjusted HP.
 
 ---
 
