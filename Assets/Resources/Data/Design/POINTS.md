@@ -60,10 +60,39 @@ verify the current repository state before acting.
 
 ## Latest Handoff
 
-**Snapshot recorded:** 2026-11-29
+**Snapshot recorded:** 2026-12-11
 **Repository:** `F:\UNITY\IdleGame`  
 
-### Crafting Meat cost rebalance
+### Enemy health rebalance and inventory scrolling
+
+**Goals:** Reduce enemy health by the requested factor of 1.973 for Tier 1
+balance, and restore vertical scrolling in a full inventory.
+
+**Status:** Enemy base health adjustment is implemented. Inventory scrolling
+and capacity-driven slot growth are implemented; Unity EditMode/runtime
+verification remains pending.
+
+**Changes:** All 90 `health` values in `dataEnemy.json` were divided by 1.973
+and rounded to two decimals; wave/tier scaling remains unchanged.
+`InventorySlotUI` routes ordinary vertical swipes to its parent `ScrollRect`,
+while horizontal swipes continue item dragging and a held vertical gesture can
+start item dragging. `InventoryUI` grows slot views on initialization, refresh,
+and capacity-change events. `Inventory_Design.md` and `Enemy_Design.md` record
+the behavior and balance update.
+
+**Validation:** JSON parsing and the requested health adjustment were checked;
+`git diff --check` passed. The Unity-generated C# project build completed with
+40 warnings and 0 errors. A focused Unity batch EditMode run exited with code 1
+before producing its test-results XML; another Editor process is open on this
+project. Do not treat the three regression tests as executed until they pass
+through the Editor Test Runner.
+
+**Remaining:** Run `InventoryScrollGestureRegressionTests` in the open Unity
+Editor when practical and visually confirm scrolling/dragging in the Inventory
+scene. Preserve unrelated existing worktree changes in `InventorySampleSeeder.cs`,
+`Assets/_Recovery/`, and `.codebase-memory/`.
+
+### Previous handoff: Crafting Meat cost rebalance
 
 **Goal:** Reduce crafting Meat costs in proportion to actual Meat income, with
 no changes to gold, gems, materials, Meat drops, pet feeding, or upgrade costs.

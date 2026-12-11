@@ -1,4 +1,5 @@
 
+using System.Collections;
 using IdleDefenseSurvival.Core;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Economy;
@@ -24,26 +25,39 @@ namespace IdleDefenseSurvival.Controller
         [SerializeField] private TextMeshProUGUI _totalGold;
         [SerializeField] private TextMeshProUGUI _totalMeat;
         [SerializeField] private Button _close;
+        [SerializeField] private Button _retry;
+        [SerializeField] private TextMeshProUGUI _retryCountdown;
 
         [SerializeField] private Image _iconEnemy;
         [SerializeField] private TextMeshProUGUI _killedBy;
 
         private float _posBG;
+        private float _speedBeforeCompletion = 1f;
+        private Coroutine _retryCountdownRoutine;
+        private bool _isRetrying;
+
+        private const int VipRetryCountdownSeconds = 10;
 
         private void OnEnable()
         {
             WaveManager.OnRunCompleted += ShowPopup;
             if (_close != null) _close.onClick.AddListener(OnClaim);
+            if (_retry != null) _retry.onClick.AddListener(OnRetry);
         }
 
         private void OnDisable()
         {
             WaveManager.OnRunCompleted -= ShowPopup;
             if (_close != null) _close.onClick.RemoveListener(OnClaim);
+            if (_retry != null) _retry.onClick.RemoveListener(OnRetry);
+            StopRetryCountdown();
         }
 
         private void ShowPopup(VictoryData result)
         {
+            StopRetryCountdown();
+            _isRetrying = false;
+            _speedBeforeCompletion = Time.timeScale;
             _result = result;
             Screen.sleepTimeout = SleepTimeout.SystemSetting;
             if (result.State == WaveState.Defeat) {
@@ -71,15 +85,81 @@ namespace IdleDefenseSurvival.Controller
             _bonusMeat.text  = result.BonusMeat.ToString();
             _totalGold.text  = result.TotalGold.ToString();
             _totalMeat.text  = result.TotalMeat.ToString();
+
+            if (SaveManager.Instance == null)
+            {
+                Debug.LogError("[VictoryController] Cannot check VIP status because SaveManager is unavailable.");
+                return;
+            }
+
+            if (!SaveManager.Instance.IsMaxSpeedEnabled()) return;
+            if (_retryCountdown == null)
+            {
+                Debug.LogError("[VictoryController] VIP auto-retry requires a countdown text reference.");
+                return;
+            }
+
+            _retryCountdownRoutine = StartCoroutine(AutoRetryCountdown());
         }
         
         public void OnClaim()
         {
+            if (_isRetrying) return;
+            StopRetryCountdown();
             EconomyManager.Instance.AddCurrency(CurrencyType.Gold, _result.BonusGold);
             EconomyManager.Instance.AddCurrency(CurrencyType.Meat, _result.BonusMeat);
             
             // SceneManager.LoadScene("MainMenu");
             SceneLoader.Instance.ReturnToMainMenuFromGame();
+        }
+
+        public void OnRetry()
+        {
+            if (_isRetrying) return;
+            if (_result == null)
+            {
+                Debug.LogError("[VictoryController] Cannot retry before a run has completed.");
+                return;
+            }
+            if (GameManager.Instance == null)
+            {
+                Debug.LogError("[VictoryController] Cannot retry because GameManager is unavailable.");
+                return;
+            }
+            if (SceneLoader.Instance == null)
+            {
+                Debug.LogError("[VictoryController] Cannot retry because SceneLoader is unavailable.");
+                return;
+            }
+
+            StopRetryCountdown();
+            _isRetrying = true;
+            if (_retry != null) _retry.interactable = false;
+            GameSpeedController.ScheduleSpeedRestoreAfterRetry(_speedBeforeCompletion);
+            GameManager.Instance.RestartGame(_result.Tier);
+        }
+
+        private IEnumerator AutoRetryCountdown()
+        {
+            for (int secondsRemaining = VipRetryCountdownSeconds; secondsRemaining > 0; secondsRemaining--)
+            {
+                _retryCountdown.text = $"{secondsRemaining}s";
+                yield return new WaitForSecondsRealtime(1f);
+            }
+
+            _retryCountdownRoutine = null;
+            OnRetry();
+        }
+
+        private void StopRetryCountdown()
+        {
+            if (_retryCountdownRoutine != null)
+            {
+                StopCoroutine(_retryCountdownRoutine);
+                _retryCountdownRoutine = null;
+            }
+
+            if (_retryCountdown != null) _retryCountdown.text = string.Empty;
         }
     }
     

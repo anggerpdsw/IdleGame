@@ -117,3 +117,11 @@ Template:
 - Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors; `dataConfigCrafting.json` parsed and rarity 1/6 totals were calculated from source constants and configured multipliers; scoped `git diff --check` passed.
 - Remaining issues: None expected; Unity runtime tests are unnecessary for this constants-only balance change.
 
+## 2026-12-11 - Victory retry and VIP auto-retry
+- Request: Make Retry start again at Wave 1, show a 10-second countdown and auto-retry for VIP, and preserve the previous game speed.
+- Systems: Victory UI, run initialization, scene reload, VIP `maxSpeed`, game speed.
+- Files changed: `Assets/Scripts/Controller/VictoryController.cs`, `Assets/Scripts/Controller/GameSpeedController.cs`, `Assets/Scripts/Manager/GameManager.cs`, `Assets/Scripts/Core/SceneLoader.cs`, `Assets/Scripts/Manager/WaveManager.cs`, `Assets/Scenes/Game.unity`, wave/VIP/scene-persistence design docs, feature registry, and this history.
+- Decisions: Retry reloads the Game scene in `Single` mode because it is the last ordinary scene loaded; persistent services survive, and `GameManager.HandleGameLoaded` resets the run at the same tier. VIP `maxSpeed` gates a realtime 10-second countdown. The speed is captured before run completion resets global time scale, then restored by the new speed controller.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors. Unity Play Mode was not run; `git diff --check` still reports trailing whitespace in the pre-existing retry-button serialization in `Game.unity`.
+- Remaining issues: Verify the countdown appearance, scene reload, and speed restoration in Unity Play Mode.
+

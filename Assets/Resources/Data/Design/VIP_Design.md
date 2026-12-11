@@ -62,6 +62,8 @@ if (utcNow.Ticks < _saveData.nextUnlockUtcTicks)
 
 **Effect:** Raises `GameSpeedController` max from **5.5×** → **7.5×**.
 
+**Auto-retry:** When a run ends, `VictoryController` uses this same flag to start a 10-second real-time countdown on the Retry button. If it expires, the Game scene restarts at Wave 1 in the same tier. Manual Retry skips the wait. The speed active before the run ended is restored after the scene reload.
+
 **Integration (verified `GameSpeedController.CheckVIP`):**
 
 ```csharp
@@ -97,7 +99,8 @@ public void CheckVIP()
 | Consumer | Behavior | File |
 |----------|----------|------|
 | `DailyRewardService` | `IsDailyEnabled()` forces `Waiting → Claimable` | `Scripts/Daily/DailyRewardService.cs` |
-| `GameSpeedController` | `CheckVIP()` re-clamps max speed | `Scripts/Controller/GameSpeedController.cs` |
+| `GameSpeedController` | `CheckVIP()` re-clamps max speed; restores the previous run speed after Retry | `Scripts/Controller/GameSpeedController.cs` |
+| `VictoryController` | VIP `maxSpeed` enables 10-second auto-retry countdown | `Scripts/Controller/VictoryController.cs` |
 | `CraftContextBuilder` | Reads VIP via context for modifier aggregation | `Scripts/Crafting/CraftContextBuilder.cs` |
 | `CraftRecipeData` | `JobTag.VIP = 8` reserved for VIP-gated recipes | `Scripts/Crafting/CraftRecipeData.cs` |
 | `SaveManager.IsDailyEnabled` | Pass-through accessor to `_currentVip.daily` | `Scripts/Manager/SaveManager.cs` |

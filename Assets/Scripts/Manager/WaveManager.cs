@@ -214,7 +214,7 @@ namespace IdleDefenseSurvival.Manager
             if (CurrentWave > _maxWave)
             {
                 // Munculkan Popup Clear Tier dan stop game saat ini supaya kembali ke main menu untuk pindah Tier selanjutnya sebelum memulai wave lagi dari 1
-                // Alurnya Wave350 → Run Complete → Victory UI → Return Main Menu
+                // Flow: Wave 350 -> result UI -> claim rewards or retry from Wave 1.
                 Victory();
                 return;
             }

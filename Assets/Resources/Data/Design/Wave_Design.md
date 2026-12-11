@@ -259,7 +259,12 @@ void OnPlayerDeath()
 }
 ```
 
-**No automatic restart** — player chooses restart or quit.
+**Retry flow:**
+- Retry reloads the Game scene and starts a fresh run at Wave 1 in the same tier.
+- Reloading resets the player, enemies, wave rewards, damage statistics, and drop-bag state.
+- The game speed active immediately before completion is restored after the new Game scene initializes.
+- Manual retry is immediate; closing the result panel claims the rewards and returns to MainMenu.
+- When VIP `maxSpeed` is enabled, the Retry button shows a 10-second real-time countdown and automatically retries when it expires. Pressing Retry starts immediately.
 
 ---
 

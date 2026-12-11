@@ -60,17 +60,8 @@ namespace IdleDefenseSurvival.UI.Inventory
         {
             if (_isInitialized) return;
 
-            // Create slot UIs
-            int capacity = InventoryService.Instance?.Config.BaseCapacity ?? 80;
-            _slotUIs = new InventorySlotUI[capacity];
-
-            for (int i = 0; i < capacity; i++)
-            {
-                var slotObj = Instantiate(_slotPrefab, _gridContainer);
-                var slotUI = slotObj.GetComponent<InventorySlotUI>();
-                slotUI.Initialize(i, this);
-                _slotUIs[i] = slotUI;
-            }
+            int capacity = InventoryService.Instance?.Capacity ?? 80;
+            EnsureSlotUIs(capacity);
 
             // Setup tabs
             foreach (var tab in _tabs)
@@ -93,6 +84,7 @@ namespace IdleDefenseSurvival.UI.Inventory
             if (InventoryService.Instance != null)
             {
                 InventoryService.Instance.OnInventoryChanged += OnInventoryChanged;
+                InventoryService.Instance.OnCapacityChanged += OnCapacityChanged;
             }
 
             if (EquipmentService.Instance != null)
@@ -107,6 +99,7 @@ namespace IdleDefenseSurvival.UI.Inventory
             if (InventoryService.Instance != null)
             {
                 InventoryService.Instance.OnInventoryChanged -= OnInventoryChanged;
+                InventoryService.Instance.OnCapacityChanged -= OnCapacityChanged;
             }
 
             if (EquipmentService.Instance != null)
@@ -120,6 +113,12 @@ namespace IdleDefenseSurvival.UI.Inventory
         #region Event Handlers
         private void OnInventoryChanged(InventoryChangedEventArgs args)
         {
+            RefreshUI();
+        }
+
+        private void OnCapacityChanged(int capacity)
+        {
+            EnsureSlotUIs(capacity);
             RefreshUI();
         }
 
@@ -138,6 +137,7 @@ namespace IdleDefenseSurvival.UI.Inventory
             var inventory = InventoryService.Instance;
             if (inventory == null) return;
 
+            EnsureSlotUIs(inventory.Capacity);
             var items = GetFilteredItems();
 
             // UI slot N shows filtered entry N, but keeps its PHYSICAL inventory index.
@@ -157,6 +157,21 @@ namespace IdleDefenseSurvival.UI.Inventory
 
             // Update capacity display
             UpdateCapacityDisplay();
+        }
+
+        private void EnsureSlotUIs(int capacity)
+        {
+            int existingCount = _slotUIs?.Length ?? 0;
+            if (capacity <= existingCount) return;
+
+            Array.Resize(ref _slotUIs, capacity);
+            for (int i = existingCount; i < capacity; i++)
+            {
+                var slotObj = Instantiate(_slotPrefab, _gridContainer);
+                var slotUI = slotObj.GetComponent<InventorySlotUI>();
+                slotUI.Initialize(i, this);
+                _slotUIs[i] = slotUI;
+            }
         }
 
         protected virtual List<(InventoryItem item, int inventoryIndex)> GetFilteredItems()

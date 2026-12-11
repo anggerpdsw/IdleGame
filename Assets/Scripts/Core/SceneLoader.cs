@@ -65,7 +65,18 @@ namespace IdleDefenseSurvival.Core
             StartCoroutine(SwitchSceneRoutine(unloadScene, loadScene));
         }
 
-        private IEnumerator SwitchSceneRoutine(string unloadScene, string loadScene)
+        public void RestartGame()
+        {
+            if (_isLoading)
+            {
+                Debug.LogWarning("[SceneLoader] Cannot restart the game while a scene transition is running.");
+                return;
+            }
+
+            StartCoroutine(SwitchSceneRoutine(_isGame, _isGame, true));
+        }
+
+        private IEnumerator SwitchSceneRoutine(string unloadScene, string loadScene, bool forceReload = false)
         {
             _isLoading = true;
             try
@@ -76,10 +87,12 @@ namespace IdleDefenseSurvival.Core
                 // =========================
                 // LOAD TARGET SCENE
                 // =========================
-                if (!IsSceneLoaded(loadScene))
+                if (forceReload || !IsSceneLoaded(loadScene))
                 {
+                    // The Game scene is the last loaded scene during retry; Single replaces it safely.
+                    LoadSceneMode loadMode = forceReload ? LoadSceneMode.Single : LoadSceneMode.Additive;
                     AsyncOperation loadOp =
-                        SceneManager.LoadSceneAsync(loadScene, LoadSceneMode.Additive);
+                        SceneManager.LoadSceneAsync(loadScene, loadMode);
 
                     if (loadOp == null)
                     {
@@ -113,7 +126,8 @@ namespace IdleDefenseSurvival.Core
                 // =========================
                 // UNLOAD PREVIOUS SCENE
                 // =========================
-                if (!string.IsNullOrEmpty(unloadScene) &&
+                if (!forceReload &&
+                    !string.IsNullOrEmpty(unloadScene) &&
                     unloadScene != loadScene &&
                     IsSceneLoaded(unloadScene))
                 {

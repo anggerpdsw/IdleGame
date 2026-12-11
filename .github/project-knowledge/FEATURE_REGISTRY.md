@@ -17,6 +17,7 @@ This file is a routing index, not a claim of runtime readiness. Use the design i
 | Pet system | implemented | `Assets/Scripts/Pet/`, `PetManager.cs` | Runtime scene and prefab wiring require Unity verification |
 | Event system | partial/unverified | `Assets/Scripts/Events/` | Normal UI/start integration and some objective/reward gaps require verification |
 | VIP | implemented | `Assets/Scripts/Data/VIPData.cs` | Auto-collect is reserved unless an active call path is verified |
+| Victory retry | unverified | `Assets/Scripts/Controller/VictoryController.cs`, `Assets/Scripts/Core/SceneLoader.cs` | Manual retry reloads the same tier at Wave 1; VIP `maxSpeed` auto-retries after a visible 10-second countdown and restores the previous game speed. Unity Play Mode validation remains needed. |
 | Blender 3D asset workflow | unverified | `.github/agents/blender-3d-assets.agent.md`; Blender 5.3 installed locally | Current `Assets/Art/` is raster art; no `.blend`, `.fbx`, `.obj`, `.glb`, `.gltf`, or `.dae` asset was found under `Assets/` during this inspection. The workflow is guidance only; no Unity import pipeline or model content has been validated. |
 
 Update entries only after checking current code and call paths.

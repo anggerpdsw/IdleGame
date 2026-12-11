@@ -13,8 +13,10 @@ namespace IdleDefenseSurvival.UI.Inventory
     /// <summary>
     /// Individual inventory slot UI.
     /// </summary>
-    public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler, IPointerEnterHandler, IPointerExitHandler
+    public class InventorySlotUI : MonoBehaviour, IPointerClickHandler, IPointerDownHandler, IBeginDragHandler, IDragHandler, IEndDragHandler, IDropHandler, IPointerEnterHandler, IPointerExitHandler
     {
+        private const float ITEM_DRAG_HOLD_DURATION = 0.3f;
+
         [SerializeField] private Image _iconImage;
         [SerializeField] private TextMeshProUGUI _quantityText;
         [SerializeField] private Image _rarityBorder;
@@ -30,6 +32,16 @@ namespace IdleDefenseSurvival.UI.Inventory
         private int _slotIndex;        // UI grid position (0..capacity-1, fixed)
         private int _inventoryIndex;    // Physical slot index in InventoryService
         private InventoryItem _currentItem;
+        private ScrollRect _parentScrollRect;
+        private float _pointerDownTime;
+        private DragMode _dragMode;
+
+        private enum DragMode
+        {
+            None,
+            Scroll,
+            Item
+        }
 
         // Optional callbacks for non-InventoryUI contexts (e.g., Upgrade scene)
         public System.Action<InventoryItem, int> OnSingleClickCallback;
@@ -45,6 +57,7 @@ namespace IdleDefenseSurvival.UI.Inventory
         {
             _slotIndex = slotIndex;
             _parentUI = parentUI;
+            _parentScrollRect = GetComponentInParent<ScrollRect>();
             Clear();
         }
 
@@ -142,6 +155,12 @@ namespace IdleDefenseSurvival.UI.Inventory
         }
 
         #region Drag & Drop Handlers
+        public void OnPointerDown(PointerEventData eventData)
+        {
+            _pointerDownTime = Time.unscaledTime;
+            _dragMode = DragMode.None;
+        }
+
         public void OnPointerClick(PointerEventData eventData)
         {
             if (_currentItem == null) return;
@@ -196,25 +215,53 @@ namespace IdleDefenseSurvival.UI.Inventory
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (_currentItem == null || _currentItem.IsLocked) return;
-            // Jangan mulai drag kalau gerakan masih kecil (user lagi scroll)
-            const float MIN_DRAG_DISTANCE = 10f;
-            if (eventData.delta.sqrMagnitude < MIN_DRAG_DISTANCE * MIN_DRAG_DISTANCE) 
+            bool canDragItem = _currentItem != null &&
+                               !_currentItem.IsLocked &&
+                               _parentUI != null;
+            Vector2 dragDelta = eventData.position - eventData.pressPosition;
+            bool verticalSwipe = Mathf.Abs(dragDelta.y) > Mathf.Abs(dragDelta.x);
+            bool heldForItemDrag = Time.unscaledTime - _pointerDownTime >= ITEM_DRAG_HOLD_DURATION;
+
+            if (_parentScrollRect != null &&
+                (!canDragItem || (verticalSwipe && !heldForItemDrag)))
+            {
+                _dragMode = DragMode.Scroll;
+                _parentScrollRect.OnBeginDrag(eventData);
                 return;
+            }
+
+            if (!canDragItem) return;
+
+            _dragMode = DragMode.Item;
             _parentUI?.BeginDrag(_currentItem, _inventoryIndex, eventData.position);
         }
 
         public void OnDrag(PointerEventData eventData)
         {
-            // Handled by InventoryUI Update; guard for contexts where _parentUI is null (e.g., Upgrade scene)
-            if (_parentUI != null)
+            if (_dragMode == DragMode.Scroll)
             {
-                _parentUI.UpdateDragPosition(eventData.position);
+                _parentScrollRect?.OnDrag(eventData);
+            }
+            else if (_dragMode == DragMode.Item)
+            {
+                _parentUI?.UpdateDragPosition(eventData.position);
             }
         }
 
         public void OnEndDrag(PointerEventData eventData)
         {
+            if (_dragMode == DragMode.Scroll)
+            {
+                _parentScrollRect?.OnEndDrag(eventData);
+                _dragMode = DragMode.None;
+                return;
+            }
+
+            if (_dragMode != DragMode.Item)
+            {
+                return;
+            }
+
             // Check if dropped on valid slot
             var results = new List<RaycastResult>();
             EventSystem.current.RaycastAll(eventData, results);
@@ -230,6 +277,7 @@ namespace IdleDefenseSurvival.UI.Inventory
             }
 
             _parentUI?.EndDrag(targetSlot);
+            _dragMode = DragMode.None;
         }
 
         public void OnDrop(PointerEventData eventData)

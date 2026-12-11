@@ -2,7 +2,7 @@
 
 **Purpose:** Enemy AI, spawning, movement, combat behavior, status effects, death handling.
 
-**Last Updated:** 2026-11-28
+**Last Updated:** 2026-12-11
 
 ---
 
@@ -74,6 +74,8 @@
 ```
 FinalStat = BaseStat × WaveMultiplier × TierMultiplier
 ```
+
+**Base health rebalance (2026-12-11):** Every enemy `health` value in `dataEnemy.json` was divided by 1.973 to reduce early Tier 1 time-to-kill. Wave/tier health multipliers are unchanged; the adjusted base health is still scaled at spawn. Existing gold/meat bonuses that depend on scaled health continue to use their current formulas and will reflect the adjusted HP.
 
 ---
 

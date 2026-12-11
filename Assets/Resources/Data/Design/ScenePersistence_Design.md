@@ -110,6 +110,12 @@ public void LoadScene(string sceneName)
 
 ---
 
+### Game retry
+
+The Game scene is the last ordinary scene loaded while playing. Retry must therefore reload it with `SceneManager.LoadSceneAsync("Game", LoadSceneMode.Single)` rather than calling `UnloadSceneAsync` first, which Unity rejects for the last loaded scene. `DontDestroyOnLoad` services survive; `SceneLoader.OnGameSceneLoaded` then initializes a fresh run.
+
+---
+
 ## 5. Bootstrap Pattern
 
 **`Bootstrap.unity` initialization:**

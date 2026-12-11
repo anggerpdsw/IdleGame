@@ -36,6 +36,12 @@ namespace IdleDefenseSurvival.Manager
             SceneLoader.Instance.LoadGame();
         }
 
+        public void RestartGame(int tier)
+        {
+            _pendingTier = Mathf.Max(1, tier);
+            SceneLoader.Instance.RestartGame();
+        }
+
         public void HandleGameLoaded() => WaveManager.Instance.InitializeRun(_pendingTier);
 
         private void OnEnable() => SceneLoader.OnGameSceneLoaded += HandleGameLoaded;

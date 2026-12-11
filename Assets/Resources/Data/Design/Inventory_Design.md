@@ -165,6 +165,11 @@ UI Slot #1 ──► entry (item, inventoryIndex=4)
 - Drag: `OnBeginDrag` kirim `_inventoryIndex`; `OnEndDrag` raycast baca `InventoryIndex` slot target,
   lalu `MoveItem(fromPhysical, toPhysical)`. **Bukan** `MoveItem(UI 0, UI 1)`.
 - `InventoryService.Slots` = `IReadOnlyList<InventorySlot>`, list berorder physical; UI source of truth.
+- Slot views mengikuti `InventoryService.Capacity` saat inisialisasi dan bertambah melalui `OnCapacityChanged`,
+  jadi kapasitas yang bertambah tetap menambah tinggi content dan semua item tetap bisa ditampilkan.
+- Swipe vertikal singkat di atas slot diteruskan ke parent `ScrollRect`; item dapat dipindah dengan drag
+  horizontal atau dengan menahan slot minimal 0,3 detik sebelum drag vertikal. Slot kosong/terkunci juga
+  meneruskan gesture scroll alih-alih memblokirnya.
 
 ### Perubahan lain (pass 3)
 

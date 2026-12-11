@@ -30,11 +30,29 @@ namespace IdleDefenseSurvival.Controller
         [SerializeField] private bool _isVip = false;
 
         private int _speedIndex = 1;
+        private static float? _speedToRestoreAfterRetry;
         private int MaxSpeedIndex => _isVip ? _vipMaxIndex : _normalMaxIndex;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatic()
+        {
+            _speedToRestoreAfterRetry = null;
+        }
 
         private void Start()
         {
             CheckVIP();
+
+            if (!_speedToRestoreAfterRetry.HasValue) return;
+
+            float speedToRestore = _speedToRestoreAfterRetry.Value;
+            _speedToRestoreAfterRetry = null;
+            SetSpeed(speedToRestore);
+        }
+
+        public static void ScheduleSpeedRestoreAfterRetry(float speed)
+        {
+            _speedToRestoreAfterRetry = speed;
         }
 
         public void IncreaseSpeed()
