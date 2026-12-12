@@ -27,6 +27,7 @@ namespace IdleDefenseSurvival.Player
         private Player _player;
         private float _regenTimer;
         private bool _immune;
+        private bool _runEndedImmune;
         private string _lastDamageSource;
 
         public void Configure(Player player) => _player = player;
@@ -41,6 +42,7 @@ namespace IdleDefenseSurvival.Player
 
         public void TickRegeneration()
         {
+            if (_runEndedImmune) return;
             if (_player.Shield.IsUnregenerationActive()) return;
 
             _regenTimer += Time.deltaTime;
@@ -79,6 +81,9 @@ namespace IdleDefenseSurvival.Player
 
         public float TakeDamage(DamageData data, bool canEvade = true)
         {
+            if (_runEndedImmune)
+                return Popup(0f, DamageType.Miss, CriticalType.None);
+
             if (canEvade && Utilityku.Chance(
                 PlayerStatsManager.Instance.GetStat(SkillType.Evasion)))
                 return Popup(0f, DamageType.Miss, CriticalType.None);
@@ -113,6 +118,13 @@ namespace IdleDefenseSurvival.Player
                 Die();
 
             return damage;
+        }
+
+        public void SetRunEndedImmune(bool immune)
+        {
+            _runEndedImmune = immune;
+            if (!immune)
+                _immune = false;
         }
 
         public void Heal(float amount, bool lifeSteal = false)

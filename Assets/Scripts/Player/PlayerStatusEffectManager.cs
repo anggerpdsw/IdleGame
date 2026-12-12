@@ -355,6 +355,47 @@ namespace IdleDefenseSurvival.Player
         }
 
         /// <summary>
+        /// Clears every player status effect and restores transient presentation/state.
+        /// Call at run end and when a fresh run initializes.
+        /// </summary>
+        public void ClearAllEffects()
+        {
+            _activeEffects.Clear();
+            _activeBurnEffects.Clear();
+            _unregenerationSources.Clear();
+            _effectsToRemove.Clear();
+            _burnsToRemove.Clear();
+
+            _currentSlowPercent = 0f;
+            _isStunned = false;
+            _activeStunCount = 0;
+            _burnTickTimer = 0f;
+            _slowDirty = false;
+            _stunDirty = false;
+
+            CachePlayerReferences();
+            if (_player != null)
+            {
+                _player.SetIceEffect(false);
+                _player.SetBurnEffect(false);
+            }
+
+            if (_hasAppliedSlow)
+            {
+                _playerStatsManager?.ApplyTemporaryModifier(
+                    100f, "EnemySlow", 0.1f,
+                    SkillType.MoveSpeed, SkillType.AttackSpeed);
+                ModifierManager.Instance?.RebuildAllDirty();
+            }
+
+            _hasAppliedSlow = false;
+            _lastAppliedSlowMultiplier = 1f;
+
+            if (_joystick != null)
+                _joystick.enabled = _wasJoystickEnabled;
+        }
+
+        /// <summary>
         /// Applies burn damage to player from all active burn sources.
         /// </summary>
         private void ApplyBurnDamage()

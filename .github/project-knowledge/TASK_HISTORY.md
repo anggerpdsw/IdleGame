@@ -132,3 +132,17 @@ Template:
 - Decisions: Track the last speed applied by `GameSpeedController` in static state, because `WaveManager.EndRun` correctly resets `Time.timeScale` to 1×. Retry passes that stored speed through `SetSpeed`, which clamps to 7.5× for VIP and 5.5× for non-VIP.
 - Verification: C# build is required after the change; Unity Play Mode should verify defeat/win retry paths and VIP/non-VIP limits.
 
+## 2026-12-12 - Clear player status effects on run retry
+- Request: Player status effects such as Burn must not survive a die/retry and affect the fresh run.
+- Systems: Persistent player status manager, run completion, run initialization.
+- Files changed: `Assets/Scripts/Player/PlayerStatusEffectManager.cs`, `Assets/Scripts/Manager/WaveManager.cs`, status/wave design docs, and this history.
+- Decisions: `ClearAllEffects` removes active Burn/Slow/Stun/Unregeneration sources, resets tick and visual state, restores joystick state, and removes an applied slow modifier. WaveManager calls it at run end and run initialization.
+- Verification: C# build and Play Mode retry checks remain required.
+
+## 2026-12-12 - Run-end damage immunity
+- Request: Keep the player immune after a defeat/victory until Retry or Close, preventing repeated die/death effects while the popup is open.
+- Systems: Player vitals, regeneration, wave run lifecycle.
+- Files changed: `Assets/Scripts/Player/PlayerVitalsController.cs`, `Assets/Scripts/Player/Player.cs`, `Assets/Scripts/Manager/WaveManager.cs`, status/wave design docs.
+- Decisions: `EndRun()` enables run-ended immunity and `InitializeRun()` disables it for the fresh run. Immune vitals ignore damage and skip regeneration while waiting.
+- Verification: C# build and Play Mode popup/damage checks remain required.
+

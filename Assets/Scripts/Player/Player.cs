@@ -171,6 +171,7 @@ namespace IdleDefenseSurvival.Player
         public void GrantGuardianShield(float amount) => Shield.GrantGuardianShield(amount);
         public void AddShield(float amount, float duration = 4f) => Shield.AddShield(amount, duration);
         public bool IsUnregenerationActive() => Shield.IsUnregenerationActive();
+        public void SetRunEndedImmune(bool immune) => Vitals.SetRunEndedImmune(immune);
 
         public bool ManualCastUltimate(string id) => Ultimate.ManualCastUltimate(id);
         public void SpawnTank() => Ultimate.SpawnTank();

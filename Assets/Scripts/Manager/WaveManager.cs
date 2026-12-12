@@ -162,6 +162,9 @@ namespace IdleDefenseSurvival.Manager
             IsRunActive = true;
             CurrentTier = Mathf.Max(1, selectedTier);
 
+            IdleDefenseSurvival.Player.PlayerStatusEffectManager.Instance?.ClearAllEffects();
+            IdleDefenseSurvival.Player.Player.Instance?.SetRunEndedImmune(false);
+
             // Drop Bag: clear ONLY on new run start (never on wave start/end, victory, or defeat).
             if (DropBagManager.Instance != null)
             {
@@ -306,6 +309,8 @@ namespace IdleDefenseSurvival.Manager
         }
         public void EndRun()
         {
+            IdleDefenseSurvival.Player.PlayerStatusEffectManager.Instance?.ClearAllEffects();
+            IdleDefenseSurvival.Player.Player.Instance?.SetRunEndedImmune(true);
             _enemySpawner.enabled = false;
             IsRunActive = false;
             // Drop Bag: stop collecting after game end (Victory/Defeat).

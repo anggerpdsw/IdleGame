@@ -266,6 +266,8 @@ void OnPlayerDeath()
 - Manual retry is immediate; closing the result panel claims the rewards and returns to MainMenu.
 - When VIP `maxSpeed` is enabled, the Retry button shows a 10-second real-time countdown and automatically retries when it expires. Pressing Retry starts immediately.
 - `Time.timeScale` is reset to 1 at the end of a run. Retry captures the GameSpeedController's last applied speed separately, so it restores 7.5× for VIP or clamps to 5.5× for non-VIP instead of restoring the completion-time value of 1×.
+- At run end and run initialization, `PlayerStatusEffectManager.ClearAllEffects()` removes player Burn, Slow, Stun, and Unregeneration effects so retry starts with a clean status state.
+- After run end, the player is run-ended immune: damage is ignored and regeneration is paused while the result popup waits for Retry or Close.
 
 ---
 

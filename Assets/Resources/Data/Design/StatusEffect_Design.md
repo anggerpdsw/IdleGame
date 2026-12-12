@@ -27,6 +27,23 @@
 
 ---
 
+## 1.1 Player Runtime Status Cleanup
+
+Effects applied to the player are owned by `Scripts/Player/PlayerStatusEffectManager.cs`. The manager is persistent across scenes and tracks Slow, Stun, Burn, and Unregeneration by enemy source.
+
+A run end or a fresh run initialization must call `ClearAllEffects()`:
+- clear Burn/Slow/Stun/Unregeneration sources;
+- reset burn tick and visual state;
+- restore the joystick after stun;
+- remove the temporary slow modifier;
+- prevent effects from the previous run continuing after retry or scene reload.
+
+## 1.2 End-of-Run Damage Immunity
+
+After `WaveManager.EndRun()` sets the run inactive, `PlayerVitalsController` ignores all further damage and skips health/mana regeneration while the victory or defeat popup is waiting. This prevents Burn ticks or enemy attacks from triggering another defeat.
+
+`InitializeRun()` disables run-end immunity before the fresh run starts; retry restores normal damage and regeneration after health/mana reset.
+
 ## 2. Status Types
 
 **Current status effects (verified):**
