@@ -8,6 +8,7 @@ using IdleDefenseSurvival.Data;
 using System.Linq;
 using IdleDefenseSurvival.Upgrade;
 using IdleDefenseSurvival.Pet;
+using IdleDefenseSurvival.Laboratory;
 
 namespace IdleDefenseSurvival.Controller
 {
@@ -32,6 +33,7 @@ namespace IdleDefenseSurvival.Controller
         [SerializeField] private Button _craftingButton;
         [SerializeField] private Button _upgradeButton;
         [SerializeField] private Button _petButton;
+        [SerializeField] private Button _laboratoryButton;
 
         [Header("Game Start")]
         [SerializeField] private Button _prevButton;
@@ -63,6 +65,7 @@ namespace IdleDefenseSurvival.Controller
             if (_craftingButton != null) _craftingButton.onClick.AddListener(OnLoadCrafting);
             if (_upgradeButton != null) _upgradeButton.onClick.AddListener(OnLoadUpgrade);
             if (_petButton != null) _petButton.onClick.AddListener(OnLoadPet);
+            if (_laboratoryButton != null) _laboratoryButton.onClick.AddListener(OnLoadLaboratory);
             if (_prevButton != null) _prevButton.onClick.AddListener(OnPrevClicked);
             if (_nextButton != null) _nextButton.onClick.AddListener(OnNextClicked);
             if (_startButton != null) _startButton.onClick.AddListener(OnStartGame);
@@ -84,6 +87,7 @@ namespace IdleDefenseSurvival.Controller
             if (_craftingButton != null) _craftingButton.onClick.RemoveListener(OnLoadCrafting);
             if (_upgradeButton != null) _upgradeButton.onClick.RemoveListener(OnLoadUpgrade);
             if (_petButton != null) _petButton.onClick.RemoveListener(OnLoadPet);
+            if (_laboratoryButton != null) _laboratoryButton.onClick.RemoveListener(OnLoadLaboratory);
             if (_prevButton != null) _prevButton.onClick.RemoveListener(OnPrevClicked);
             if (_nextButton != null) _nextButton.onClick.RemoveListener(OnNextClicked);
             if (_startButton != null) _startButton.onClick.RemoveListener(OnStartGame);
@@ -190,6 +194,7 @@ namespace IdleDefenseSurvival.Controller
         public void OnLoadCrafting() => CraftingManager.Instance.OpenCrafting();
         public void OnLoadUpgrade() => UpgradeManager.Instance.OpenUpgrade();
         public void OnLoadPet() => PetManager.Instance.OpenPet();
+        public void OnLoadLaboratory() => LaboratoryManager.Instance.OpenLaboratory();
         
         private void OnShowDaily() => UIManager.Instance.ShowPopup(_dailyRewardPanelPrefab);
         private void OnShowMission() => UIManager.Instance.ShowPopup(_missionPanelPrefab);

@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 namespace IdleDefenseSurvival.Core
 {
     public enum SceneState { 
-        CardCollection, Crafting, Game, Inventory, MainMenu, Upgrade, PetCollection 
+        CardCollection, Crafting, Game, Inventory, MainMenu, Upgrade, PetCollection, Laboratory 
     }
 
     /// <summary>
@@ -28,6 +28,7 @@ namespace IdleDefenseSurvival.Core
         private string _isCrafting = SceneState.Crafting.ToString();
         private string _isUpgrade = SceneState.Upgrade.ToString();
         private string _isPet = SceneState.PetCollection.ToString();
+        private string _isLaboratory = SceneState.Laboratory.ToString();
 
         private void Awake()
         {
@@ -160,6 +161,7 @@ namespace IdleDefenseSurvival.Core
         public void LoadCrafting() => SwitchScene(_isMainMenu, _isCrafting);
         public void LoadUpgrade() => SwitchScene(_isMainMenu, _isUpgrade);
         public void LoadPet() => SwitchScene(_isMainMenu, _isPet);
+        public void LoadLaboratory() => SwitchScene(_isMainMenu, _isLaboratory);
         
         public void ReturnToMainMenuFromGame() => SwitchScene(_isGame, _isMainMenu);
         public void ReturnToMainMenuFromCardCollection() => SwitchScene(_isCardCollection, _isMainMenu);
@@ -167,6 +169,7 @@ namespace IdleDefenseSurvival.Core
         public void ReturnToMainMenuFromCrafting() => SwitchScene(_isCrafting, _isMainMenu);
         public void ReturnToMainMenuFromUpgrade() => SwitchScene(_isUpgrade, _isMainMenu);
         public void ReturnToMainMenuFromPetCollection() => SwitchScene(_isPet, _isMainMenu);
+        public void ReturnToMainMenuFromLaboratory() => SwitchScene(_isLaboratory, _isMainMenu);
 
         private bool IsSceneLoaded(string sceneName)
         {
