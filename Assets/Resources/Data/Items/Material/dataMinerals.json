@@ -117,6 +117,19 @@
         "CraftingFamily": 7
     },
     {
+        "Id": "copper",
+        "Name": "Copper",
+        "Description": "A conductive common metal used in basic crafting and metalworking.",
+        "Category": 3,
+        "ItemRarity": 1,
+        "IconKey": "Material/copper",
+        "SellPrice": 5,
+        "StackSize": 999,
+        "Role": 1,
+        "CraftingTier": 1,
+        "CraftingFamily": 6
+    },
+    {
         "Id": "corundum_powder",
         "Name": "Corundum Powder",
         "Description": "A fine mineral powder used in advanced metalworking and refining.",

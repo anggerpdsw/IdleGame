@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Pet;
+using IdleDefenseSurvival.Laboratory;
 using Newtonsoft.Json;
 using UnityEngine;
 using static IdleDefenseSurvival.Events.EventService;
@@ -126,6 +127,35 @@ namespace IdleDefenseSurvival.Core
 
     public static class DatabaseJSONCache
     {
+        private const string DATA_LABORATORY = "Data/Laboratory/dataLaboratoryRecipes";
+        private static LaboratoryRecipeContainer _databaseLaboratory;
+        public static LaboratoryRecipeContainer DatabaseLaboratory
+        { get { if (_databaseLaboratory == null) LoadLaboratory(); return _databaseLaboratory; } }
+        private static void LoadLaboratory()
+        {
+            TextAsset jsonFile = ResourceCache.Load<TextAsset>(DATA_LABORATORY);
+            if (jsonFile == null)
+            {
+                Debug.LogError($"Failed to load Resources/{DATA_LABORATORY}.json");
+                return;
+            }
+            try
+            {
+                LaboratoryRecipeContainer database =
+                    JsonConvert.DeserializeObject<LaboratoryRecipeContainer>(jsonFile.text);
+                if (database == null)
+                {
+                    Debug.LogError($"Laboratory database in {DATA_LABORATORY}.json is empty or invalid.");
+                    return;
+                }
+                _databaseLaboratory = database;
+            }
+            catch (JsonException exception)
+            {
+                Debug.LogError($"Failed to deserialize Laboratory data from Resources/{DATA_LABORATORY}.json: {exception.Message}");
+            }
+        }
+
         private const string DATA_ENEMY = "Data/dataEnemy";
         private static EnemyDatabase _databaseEnemy;
         public static EnemyDatabase DatabaseEnemy
@@ -282,6 +312,7 @@ namespace IdleDefenseSurvival.Core
         
         public static void ClearAll()
         {
+            _databaseLaboratory = null;
             _databaseEnemy = null;
             _databaseMainAttributeConfig = null;
             _databaseSecondaryStatAttribute = null;

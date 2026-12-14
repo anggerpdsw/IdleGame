@@ -392,6 +392,23 @@ public class AccountData
 
 **Save trigger:** Whenever attributes change, `SaveManager.SaveAll()` called.
 
+### 11.1 Independent Skill Tree Points
+
+Attribute points and Skill Tree points are separate progression currencies.
+They must not share allocation or level-up checks:
+
+- Attribute points use `POINTS_PER_LEVEL = 5`.
+- Skill Tree points grant `1` point per player level.
+- A player may have unspent attribute points and still receive the new Skill
+  Tree point.
+- Authoritative Skill Tree balance:
+  `unspentSkillPoints = max(0, account.level - totalAllocatedSkillPoints)`.
+- Level-up reconciliation runs independently of attribute allocation.
+- Confirmation rejects allocation when `unspentSkillPoints` is already zero.
+
+The separation prevents attribute points that remain unspent from blocking or
+resetting Skill Tree point growth.
+
 ---
 
 ## 12. Testing Checklist

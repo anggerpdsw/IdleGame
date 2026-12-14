@@ -16,6 +16,87 @@ Template:
 - Remaining issues:
 ```
 
+## 2026-12-14 - Inventory expansion cost balance
+- Request: Fix the decreasing inventory expansion Gem cost curve before release.
+- Systems: Inventory capacity configuration and EditMode cost regression coverage.
+- Files changed: `InventoryItem.cs`, `InventoryExpansionCostTests.cs`, `Inventory_Design.md`, `POINTS.md`, and this history.
+- Agents/skills: bug-investigation, feature-implementation, regression-check.
+- Existing systems reused: Existing 8-slot-per-expansion layout, Gem economy, and `InventoryConfig.GetExpansionCost`.
+- Decisions: Use `round(10 * 1.5^expansionIndex)` so the Gem cost rises progressively. Each package remains 8 slots; Gold and Meat are unaffected.
+- Verification: Pending C# build and Unity EditMode test execution.
+- Remaining issues: Confirm final economy balance and expansion UX in Play Mode.
+
+## 2026-12-14 - Attribute and Skill Tree level-up points
+- Request: Fix the missing +1 Skill Tree point when the player levels up while attribute points remain unspent.
+- Systems: Player level-up events, AccountData, SkillTreeBonusManager, save initialization, and EditMode regression coverage.
+- Files changed: `SkillTreeBonusManager.cs`, `SkillTreePointRegressionTests.cs`, `Attribute_Design.md`, `POINTS.md`, and this history.
+- Agents/skills: bug-investigation, regression-check.
+- Existing systems reused: Existing `AccountManager.OnLevelUp`, `SaveManager` persistence, and `SkillTreeBonusData.allocatedSkills`.
+- Decisions: Attribute points and Skill Tree points remain independent. Skill Tree balance is reconciled as `level - allocatedSkillPoints`, and singleton event subscription retries across Awake/Start/save-load timing. Confirmation rejects allocation without an available Skill Point.
+- Verification: Pending Unity C# build and EditMode test execution.
+- Remaining issues: Confirm runtime level-up behavior and save/reload recovery in Play Mode.
+
+## 2026-12-14 - Laboratory hang/open freeze fix
+- Request: Stop Laboratory scene opening and button presses from hanging or freezing.
+- Systems: Laboratory UI lifecycle, catalog rebuild, event subscriptions, scene hierarchy, and regression tests.
+- Files changed: `LaboratoryUIController.cs`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, and this handoff.
+- Agents/skills: bug-investigation, feature-implementation, regression-check.
+- Existing systems reused: Existing Laboratory scene hierarchy, catalog slot prefabs, inventory/currency events, and Laboratory state model.
+- Decisions: Reentrancy guard all `RefreshAll` calls; cache catalog rebuild by target level and in-progress state; remove subscriptions before readding them; disable duplicate/placeholder controller components that lack the scene hierarchy.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` and JSON validation pending final run.
+- Remaining issues: Unity Play Mode freeze reproduction and event-log confirmation remain required.
+
+## 2026-12-14 - Missing herb monster drops
+- Request: Add obtainable monster drops for ginseng, nightshade, wolfsbane, mandrake_root, and poison_ivy.
+- Systems: Enemy drop data, herb/potion materials, enemy drop design, herb design, and EditMode regression coverage.
+- Files changed: `Assets/Resources/Data/dataEnemy.json`, `EnemyHerbDropRegressionTests.cs`, `EnemyDrop_Design.md`, `Herb_Design.md`, `POINTS.md`, and this handoff.
+- Agents/skills: bug-investigation, feature-implementation, data-json-validation, regression-check.
+- Existing systems reused: Existing `EnemyData.dropItems`, `EnemyRewardDistributor`, `InventoryService`, T1 herb rarity, and relevant monster families.
+- Decisions: No new monsters or combat/spawn tuning were added. Ginseng uses Swamp Brute/Mushroom Beast, Nightshade uses Dark Sage/Venom Lizard, Wolfsbane uses Steel/Ice Wolf, Mandrake uses Burrower/Corrupted Drake, and Poison Ivy uses Moss Slime/Venom Lizard. Each source is T1 with 0.25% weight and 1-2 quantity.
+- Verification: `dataEnemy.json` is valid JSON; 90 enemies parse; all five herbs have two distinct sources; no duplicate drop entries; `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 0 warnings and 0 errors.
+- Remaining issues: Unity EditMode test execution and live drop-rate observation remain unverified.
+
+## 2026-12-14 - Laboratory skill scaling audit
+- Request: Audit every Laboratory skill upgrade so a single level does not grant an oversized or inappropriate bonus.
+- Systems: Laboratory recipes, skill modifiers, Laboratory UI preview, design documentation, and EditMode scaling tests.
+- Files changed: `dataLaboratoryRecipes.json`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `POINTS.md`, and this handoff.
+- Agents/skills: bug-investigation, feature-implementation, regression-check.
+- Existing systems reused: Existing Laboratory recipe override system, `StatModifier`, `ModifierCalculator`, and `PlayerStatsManager`.
+- Decisions: Use `+1%` relative scaling for ordinary skills. Preserve small explicit flat/count bonuses for base-zero skills and use `+0.05` for Attack Range, `+1%` for Attack Damage/Health Point, and `+0.5%` relative for Hit Rate.
+- Verification: JSON parses successfully with 25 explicit overrides; `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 0 errors. Added focused tests for default, high-impact, and conservative override scaling.
+- Remaining issues: Unity Test Runner and Play Mode verification remain pending.
+
+## 2026-12-14 - Laboratory sci-fi layout and slot progress
+- Request: Redesign the Laboratory scene to resemble the supplied sci-fi upgrade reference and provide a clearer research slot progress area.
+- Systems: Laboratory UI theme, research slot cards, catalog cards, material cost cards, and Laboratory design documentation.
+- Files changed: `LaboratoryUIController.cs`, `LabSlotUI.cs`, `LabCatalogItemUI.cs`, `LabMaterialCostUI.cs`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, and this handoff.
+- Agents/skills: feature-implementation, regression-check, project repository instructions.
+- Existing systems reused: Existing Laboratory scene hierarchy, slot bindings, countdown/claim flow, TMP/UGUI components, catalog grids, and current research state model.
+- Decisions: Use deeper navy/blue panel styling, wider 154-pixel slot cards, explicit progress percentage over the slider, and blue/gold action affordances while preserving the existing runtime behavior.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 0 errors; focused progress percentage test coverage was added.
+- Remaining issues: Unity Play Mode visual confirmation is still required to verify final spacing across target resolutions.
+
+## 2026-12-14 - Laboratory Unicode and Semua filter freeze
+- Request: Remove unsupported TMP Unicode arrows and prevent the Laboratory UI from stopping or becoming unresponsive after pressing `Semua`.
+- Systems: Laboratory detail text, catalog filter rebuild, currency/inventory refresh, and EditMode coverage.
+- Files changed: `LaboratoryUIController.cs`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, and this handoff.
+- Agents/skills: bug-investigation, feature-implementation, regression-check.
+- Existing systems reused: Existing Laboratory catalog, TMP text fields, Unity event subscriptions, and catalog item prefabs.
+- Decisions: Replace unsupported level arrows with ASCII `->`; re-entering the current filter is ignored; catalog rebuild is guarded; currency/inventory events refresh slots and detail costs without rebuilding all catalog cards.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 0 errors. Added filter and ASCII-safe progress regression cases.
+- Remaining issues: Runtime Play Mode confirmation remains required for the exact freeze symptom and final TMP display.
+
+## 2026-12-12 - Laboratory skill and card research
+- Request: Implement the existing Laboratory scene as a five-slot, save-persistent skill/card upgrade system with Gem slot unlocks, UTC offline timers, scaling Gold/Meat/Herb/Mineral costs, and gameplay effects.
+- Systems: Laboratory runtime/UI, save migration v9, economy, inventory, card runtime, skill modifiers, and scene navigation.
+- Files changed: `LaboratoryManager.cs`, `LaboratoryData.cs`, `LaboratoryUI.cs`, `LaboratoryScalingTests.cs`, `dataLaboratoryRecipes.json`, `Laboratory_Design.md`, save/Card runtime/constants data, design index, feature registry, and this handoff.
+- Agents/skills: feature-implementation, codebase-memory, project repository instructions.
+- Existing systems reused: `SaveManager.TryExecuteAtomicSaveTransaction`, `EconomyManager`, `InventoryService`, `CardRuntimeManager`, `ModifierManager`, `CardDatabase`, `ItemDatabase`, and existing UGUI/TMP patterns.
+- Decisions: Slot 1 starts unlocked; slots 2-5 cost 50/150/300/500 Gem. All active research uses UTC ticks and one research per slot. Skills use permanent flat/percent modifiers; cards use effective Laboratory level in Card runtime while preserving duplicate-based base card level. Recipe JSON supplies defaults and target overrides.
+- Verification: C# build is in progress or must be confirmed after the Unity project finishes generating; JSON recipe parsing and the focused scaling test were added. Unity scene and Play Mode runtime verification remain required.
+- Remaining issues: Confirm the runtime-generated Canvas in the blank Laboratory scene, Test Runner licensing, save migration v8→v9, and currency/item transactions in Play Mode.
+```
+
 ## 2026-11-28 - Initial Copilot workflow setup
 - Request: Create a persistent, repository-aware AI agent and skill ecosystem.
 - Systems: Repository instruction, agent routing, project knowledge, save-design synchronization.

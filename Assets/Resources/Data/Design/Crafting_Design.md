@@ -456,7 +456,10 @@ public class CraftingSaveData
 - Show all unlocked recipes
 - Filter by slot/category
 - Show material requirements
-- Show gold cost
+- Show Gold, Meat, and Gem costs
+- Render a cost text white when the owned currency meets or exceeds the requirement
+- Render a cost text red when owned currency is insufficient
+- Refresh cost colors immediately when currency balances change
 - Show craft time
 - Highlight craftable recipes (green)
 - Disable uncraftable (red, show missing materials)

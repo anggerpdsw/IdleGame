@@ -34,6 +34,7 @@ namespace IdleDefenseSurvival.SkillTree
         [SerializeField] private bool _debug = false;
         private static SkillTreeBonusManager _instance;
         public static SkillTreeBonusManager Instance => _instance;
+        private AccountManager _subscribedAccountManager;
 
         private void Awake()
         {
@@ -56,21 +57,27 @@ namespace IdleDefenseSurvival.SkillTree
                 SaveManager.OnSaveLoaded += OnSaveLoadedInitialize;
             }
 
-            // Subscribe to level-up event
-            if (AccountManager.Instance != null)
-                AccountManager.Instance.OnLevelUp += OnPlayerLevelUp;
+            SubscribeToLevelUp();
+        }
+
+        private void Start()
+        {
+            // AccountManager and this manager may initialize in a different Awake
+            // order. Retrying once during Start ensures the level-up subscription
+            // is established regardless of scene singleton creation order.
+            SubscribeToLevelUp();
         }
 
         private void OnDestroy()
         {
-            if (AccountManager.Instance != null)
-                AccountManager.Instance.OnLevelUp -= OnPlayerLevelUp;
+            UnsubscribeFromLevelUp();
             SaveManager.OnSaveLoaded -= OnSaveLoadedInitialize;
         }
                 
         private void OnSaveLoadedInitialize()
         {
             SaveManager.OnSaveLoaded -= OnSaveLoadedInitialize;
+            SubscribeToLevelUp();
             InitializeFromSaveData();
         }
         #endregion
@@ -139,16 +146,28 @@ namespace IdleDefenseSurvival.SkillTree
         {
             var account = Account;
             if (account == null) return 0;
-            // Skill points equal level directly
-            // Level 1 = 1 skill point
-            // Level 2 = 2 skill point
-            // Level N = N skill point
-            var totalSkillPoints = account.level;
-            var totalAllocated = GetTotalAllocatedSkillPoints();
-            // Unspent = total - allocated
-            var unspent = totalSkillPoints - totalAllocated;
-            // Should never be negative
-            return Mathf.Max(0, unspent);
+            return CalculateCorrectUnspentPoints(account.level, Data?.allocatedSkills);
+        }
+
+        /// <summary>
+        /// Calculate the authoritative unspent Skill Tree balance.
+        /// </summary>
+        public static int CalculateCorrectUnspentPoints(
+            int level,
+            IDictionary<string, int> allocatedSkills)
+        {
+            int totalAllocated = 0;
+            if (allocatedSkills != null)
+            {
+                foreach (var allocated in allocatedSkills.Values)
+                {
+                    if (allocated > 0)
+                        totalAllocated += allocated;
+                }
+            }
+
+            int totalEarned = Mathf.Max(0, level);
+            return Mathf.Max(0, totalEarned - totalAllocated);
         }
 
         /// <summary>
@@ -300,6 +319,7 @@ namespace IdleDefenseSurvival.SkillTree
             var data = Data;
             var account = Account;
             if (data == null || account == null) return false;
+            if (account.unspentSkillPoints <= 0) return false;
             // Guard against double-click
             if (!data.isSelectionActive || data.pendingChoices.Count == 0)
                 return false;
@@ -435,6 +455,32 @@ namespace IdleDefenseSurvival.SkillTree
 
         #region Private Methods
 
+        private void SubscribeToLevelUp()
+        {
+            var accountManager = AccountManager.Instance;
+            if (accountManager == null)
+            {
+                UnsubscribeFromLevelUp();
+                return;
+            }
+
+            if (_subscribedAccountManager == accountManager)
+                return;
+
+            UnsubscribeFromLevelUp();
+            _subscribedAccountManager = accountManager;
+            _subscribedAccountManager.OnLevelUp += OnPlayerLevelUp;
+        }
+
+        private void UnsubscribeFromLevelUp()
+        {
+            if (_subscribedAccountManager == null)
+                return;
+
+            _subscribedAccountManager.OnLevelUp -= OnPlayerLevelUp;
+            _subscribedAccountManager = null;
+        }
+
         /// <summary>
         /// Initialize the manager from SaveData on Awake.
         /// Ensures modifiers are applied if they exist.
@@ -463,11 +509,15 @@ namespace IdleDefenseSurvival.SkillTree
 
         /// <summary>
         /// Callback when player levels up.
-        /// Increments unspentSkillPoints.
+        /// Reconciles unspentSkillPoints from level and allocated skill points.
         /// </summary>
         private void OnPlayerLevelUp(int newLevel)
         {
-            Account.unspentSkillPoints++;
+            var account = Account;
+            if (account == null) return;
+
+            account.unspentSkillPoints =
+                CalculateCorrectUnspentPoints(newLevel, Data?.allocatedSkills);
             SaveManager.Instance.SaveAll();
         }
 

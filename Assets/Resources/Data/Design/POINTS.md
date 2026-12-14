@@ -60,8 +60,153 @@ verify the current repository state before acting.
 
 ## Latest Handoff
 
-**Snapshot recorded:** 2026-12-11
+### Inventory expansion cost balance
+
+**Status:** Implemented; Unity runtime verification remains pending.
+
+**Changes:** Replaced the decreasing inventory expansion cost curve with a
+progressive Gem cost. Every package remains 8 slots, while cost increases from
+10, 15, 23, 34 Gems and so on. Gold and Meat remain unaffected.
+
+**Files:** `InventoryItem.cs`, `InventoryExpansionCostTests.cs`,
+`Inventory_Design.md`, `TASK_HISTORY.md`, and this handoff.
+
+**Validation:** Pending C# build and Unity EditMode execution.
+
+### Attribute and Skill Tree level-up points
+
+**Status:** Implemented; Unity runtime verification remains pending.
+
+**Changes:** Fixed Skill Tree level-up accounting so one Skill Point is
+reconciled whenever player level increases, even when attribute points remain
+unspent. Subscription now retries in `Start()` and after save load to avoid
+singleton Awake-order gaps. Confirmation now rejects a zero-point allocation.
+Added EditMode coverage for level, allocated-point, and non-negative balance
+cases.
+
+**Files:** `SkillTreeBonusManager.cs`, `SkillTreePointRegressionTests.cs`,
+`Attribute_Design.md`, `TASK_HISTORY.md`, and this handoff.
+
+**Validation:** Pending C# build and Unity EditMode execution.
+
+### Laboratory material variety
+
+**Status:** Implemented.
+
+**Changes:** Added themed herb/mineral requirements to all 25 Skill Laboratory overrides.
+The recipes now cover 24 distinct registered ItemIds instead of repeating ginger, coal,
+ginseng, charcoal, mandrake_root, copper, and pig_iron only.
+
+**Verification:** JSON audit found no override without materials and no unregistered
+Laboratory ItemId. Added EditMode coverage for minimum material count and pool variety.
+
+### Laboratory pig-iron correction
+
+**Status:** Implemented.
+
+**Changes:** Replaced the invalid `iron` Laboratory requirement with the registered
+`pig_iron` mineral for the Attack Damage recipe.
+
+### Copper mineral and monster drop
+
+**Status:** Implemented; Unity Test Runner execution remains pending.
+
+**Changes:** Added Copper to `dataMinerals.json` as a T1 Metal-family item.
+Added/replaced Copper sources in `Skeleton Raider` and `Bone Archer` so the
+existing drop-pool size is preserved.
+
+**Validation:** JSON parsing and source-count checks passed via final scripts;
+the focused EditMode regression test covers the item definition and two enemy sources.
+
+### Laboratory hang/open freeze fix
+
+**Status:** Implemented; Unity runtime freeze verification remains pending.
+
+**Changes:** Added reentrancy guards around Laboratory `RefreshAll`, cached catalog
+rebuild signatures, prevented duplicate event subscriptions, and disabled controller
+instances that do not own the scene slot/catalog hierarchy.
+
+**Validation:** Final C# build and whitespace checks pending. The exact runtime
+hang is not reproducible by static inspection; Unity Play Mode confirmation is needed.
+
+### Laboratory skill scaling audit
+
+**Status:** Implemented; Unity Test Runner execution remains pending.
+
+**Changes:** Replaced the generic Laboratory skill bonus of `+1 flat per level` with a
+data-driven policy:
+- Default unoverridden skills use `+1%` relative per Laboratory level.
+- Attack Range uses `+0.05` flat per level.
+- Attack Damage and Health Point now use `+1%` relative per level.
+- Base-zero skills use small explicit flat bonuses (0.25-0.50) instead of a generic `+1`.
+- Count skills use small fractional counts (0.05 per level).
+- Hit Rate uses `+0.5%` relative per level to avoid oversized hit-chance growth.
+
+**Validation:** `dataLaboratoryRecipes.json` must parse successfully and the focused
+Laboratory tests now check the default, Attack Damage, Health Point, and Attack Range recipes.
+Final Unity test execution and Play Mode verification remain pending.
+
+### Missing herb monster drops
+
+**Status:** Implemented; Unity runtime test execution remains pending.
+
+**Changes:** Added Tier 1 monster drops for `ginseng`, `nightshade`,
+`wolfsbane`, `mandrake_root`, and `poison_ivy` using existing relevant enemies.
+No monster stats, spawn weights, or spawn pools were changed.
+
+**Source mapping:**
+- Ginseng: Swamp Brute, Mushroom Beast
+- Nightshade: Dark Sage, Venom Lizard
+- Wolfsbane: Steel Wolf, Ice Wolf
+- Mandrake Root: Burrower, Corrupted Drake
+- Poison Ivy: Moss Slime, Venom Lizard
+
+**Validation:** Enemy JSON parses successfully, each herb has two distinct
+sources, and no duplicate drop entries exist. A focused EditMode regression test
+was added. `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with
+0 warnings and 0 errors.
+
+### Laboratory balance correction
+
+**Status:** Implemented; Unity runtime test execution remains pending.
+
+**Changes:** Added a specific `AttackRange` Laboratory recipe with
+`flatBonusPerLevel = 0.05`, so 20 Laboratory levels add 1.0 range instead of
+20 range units. Existing saves keep their Laboratory level and receive the new
+override from JSON. Skill previews now distinguish flat and percent bonuses.
+Card catalog/detail previews now show the effective Card effect level and
+`CardData.CalculateValue(effectiveLevel)` instead of presenting Laboratory
+research as normal duplicate-based Card levels.
+
+**Files:** `dataLaboratoryRecipes.json`,
+`LaboratoryUIController.cs`, `Laboratory_Design.md`, and
+`LaboratoryScalingTests.cs`.
+
+**Validation:** `dotnet build Assembly-CSharp.csproj --no-restore -m:1`
+succeeded with 5 existing warnings and 0 errors; `git diff --check` passed.
+
+**Snapshot recorded:** 2026-12-12
 **Repository:** `F:\UNITY\IdleGame`  
+
+### Laboratory skill and card research
+
+**Status:** Implemented in source; save/runtime/UI verification remains pending.
+
+**Changes:** Added a Laboratory domain owner, save DTO and save migration v9,
+data-driven recipe JSON, five-slot Gem unlock flow, UTC offline research timers,
+atomic cost validation/deduction, permanent Skill modifiers, effective Card
+Laboratory levels, and a runtime-generated UGUI/TMP Laboratory scene panel.
+
+**Files:** `Assets/Scripts/Laboratory/LaboratoryManager.cs`,
+`LaboratoryData.cs`, `LaboratoryUI.cs`,
+`Assets/Resources/Data/Laboratory/dataLaboratoryRecipes.json`,
+`Assets/Resources/Data/Design/Laboratory_Design.md`, focused EditMode scaling tests,
+and save/Card runtime integration files.
+
+**Verification:** C# build and Unity Test Runner execution must be confirmed from
+the final build/process result. JSON and source changes are in place. Play Mode
+still needs slot unlocking, countdown/offline completion, inventory/currency
+deduction, save/reload, and runtime Card/Skill effect checks.
 
 ### Enemy health rebalance and inventory scrolling
 

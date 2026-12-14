@@ -206,6 +206,21 @@ does not partially increase existing stacks. Equipment is rejected; generated
 equipment must continue to use the equipment-instance path. Mission claims use this
 method so the item grant can be coordinated with currency and mission persistence.
 
+### Inventory capacity expansion
+
+- Base capacity: 80 slots.
+- One automatic expansion adds a full row of 8 slots.
+- Maximum capacity: 2000 slots.
+- Expansion is paid in Gems. Gold and Meat are not charged.
+- Expansion cost uses a progressively increasing Gem curve:
+  `round(10 * 1.5^expansionIndex)`.
+- The first expansion costs 10 Gems; subsequent expansions cost 15, 23, 34, 50,
+  and so on.
+- `ExpandCapacity` fails without changing capacity or spending Gems if the Gem
+  balance is insufficient or the maximum capacity is reached.
+- Automatic expansion happens only when an item requires an empty slot and
+  existing stacks cannot absorb the remaining quantity.
+
 ## 7. TODO / Next Step
 
 - [ ] **Selesai (pass 1): ViewModel layer + presenter + per-slot refresh.**

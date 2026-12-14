@@ -9,6 +9,7 @@ using IdleDefenseSurvival.Crafting;
 using IdleDefenseSurvival.Inventory;
 using IdleDefenseSurvival.Core;
 using IdleDefenseSurvival.Manager;
+using IdleDefenseSurvival.Economy;
 using IdleDefenseSurvival.UI.Tooltip;
 
 namespace IdleDefenseSurvival.Controller
@@ -89,6 +90,7 @@ namespace IdleDefenseSurvival.Controller
         private readonly List<JobEntryUI> _jobEntries = new();
         private readonly List<(Button button, UnityAction listener)> _buttonListeners = new();
         private CraftingManager _boundCraftingManager;
+        private EconomyManager _boundEconomyManager;
         private bool _isBound;
         private bool _hasStarted;
 
@@ -102,6 +104,21 @@ namespace IdleDefenseSurvival.Controller
         {
             if (!cost.HasValue) return false;
             return gold >= cost.Value.GoldSnapshot && gem >= cost.Value.GemSnapshot;
+        }
+
+        /// <summary>Currency affordability presentation check including Meat additional costs.</summary>
+        public static bool CanAffordCurrency(CurrencySnapshot? cost, long gold, long gem, long meat)
+        {
+            if (!cost.HasValue) return false;
+            return gold >= cost.Value.GoldSnapshot
+                && gem >= cost.Value.GemSnapshot
+                && meat >= cost.Value.MeatSnapshot;
+        }
+
+        /// <summary>Per-currency affordability presentation check. Pure — no state access.</summary>
+        public static bool CanAffordAmount(long owned, long required)
+        {
+            return owned >= required;
         }
 
         /// <summary>Material affordability presentation check. Pure — no state access.</summary>
@@ -153,6 +170,10 @@ namespace IdleDefenseSurvival.Controller
             svc.OnJobProgress     += OnJobProgressForList;
             svc.OnJobReadyToClaim += OnJobReadyToClaimForList;
             svc.OnJobClaimed      += OnJobClaimedForList;
+
+            _boundEconomyManager = EconomyManager.Instance;
+            if (_boundEconomyManager != null)
+                _boundEconomyManager.OnCurrencyChanged.AddListener(OnCurrencyChangedForCost);
 
             AddButtonListener(_plusButton, OnPlusClicked);
             AddButtonListener(_minusButton, OnMinusClicked);
@@ -326,6 +347,12 @@ namespace IdleDefenseSurvival.Controller
                 _boundCraftingManager.OnJobReadyToClaim -= OnJobReadyToClaimForList;
                 _boundCraftingManager.OnJobClaimed -= OnJobClaimedForList;
                 _boundCraftingManager = null;
+            }
+
+            if (_boundEconomyManager != null)
+            {
+                _boundEconomyManager.OnCurrencyChanged.RemoveListener(OnCurrencyChangedForCost);
+                _boundEconomyManager = null;
             }
 
             foreach (var binding in _buttonListeners)
@@ -551,9 +578,21 @@ namespace IdleDefenseSurvival.Controller
             if (_resultName != null) _resultName.text = "";
             if (_descriptionText != null) _descriptionText.text = "";
             if (_rarityText != null) _rarityText.text = "";
-            if (_goldCostText != null) _goldCostText.text = "0";
-            if (_meatCostText != null) _meatCostText.text = "0";
-            if (_gemCostText != null) _gemCostText.text = "0";
+            if (_goldCostText != null)
+            {
+                _goldCostText.text = "0";
+                _goldCostText.color = GameColors.white;
+            }
+            if (_meatCostText != null)
+            {
+                _meatCostText.text = "0";
+                _meatCostText.color = GameColors.white;
+            }
+            if (_gemCostText != null)
+            {
+                _gemCostText.text = "0";
+                _gemCostText.color = GameColors.white;
+            }
             if (_levelNeed != null) _levelNeed.text = $"Lv.1/25";
             ClearMaterialRows();
         }
@@ -600,15 +639,49 @@ namespace IdleDefenseSurvival.Controller
             var svc = CraftingManager.Instance;
             if (svc == null || string.IsNullOrEmpty(_selectedRecipeId))
             {
-                if (_goldCostText != null) _goldCostText.text = "0";
-                if (_meatCostText != null) _meatCostText.text = "0";
-                if (_gemCostText != null) _gemCostText.text = "0";
+                if (_goldCostText != null)
+                {
+                    _goldCostText.text = "0";
+                    _goldCostText.color = GameColors.white;
+                }
+                if (_meatCostText != null)
+                {
+                    _meatCostText.text = "0";
+                    _meatCostText.color = GameColors.white;
+                }
+                if (_gemCostText != null)
+                {
+                    _gemCostText.text = "0";
+                    _gemCostText.color = GameColors.white;
+                }
                 return;
             }
             var cost = svc.GetRecipeCostPreview(_selectedRecipeId, _quantity);
-            if (_goldCostText != null) _goldCostText.text = cost.HasValue ? cost.Value.GoldSnapshot.ToString() : "0";
-            if (_meatCostText != null) _meatCostText.text = cost.HasValue ? cost.Value.MeatSnapshot.ToString() : "0";
-            if (_gemCostText != null) _gemCostText.text = cost.HasValue ? cost.Value.GemSnapshot.ToString() : "0";
+            var economy = EconomyManager.Instance;
+
+            long goldOwned = economy != null ? economy.GetCurrency(CurrencyType.Gold) : 0;
+            long meatOwned = economy != null ? economy.GetCurrency(CurrencyType.Meat) : 0;
+            long gemOwned = economy != null ? economy.GetCurrency(CurrencyType.Gem) : 0;
+
+            long goldRequired = cost.HasValue ? cost.Value.GoldSnapshot : 0;
+            long meatRequired = cost.HasValue ? cost.Value.MeatSnapshot : 0;
+            long gemRequired = cost.HasValue ? cost.Value.GemSnapshot : 0;
+
+            if (_goldCostText != null)
+            {
+                _goldCostText.text = goldRequired.ToString();
+                _goldCostText.color = CanAffordAmount(goldOwned, goldRequired) ? GameColors.white : GameColors.red;
+            }
+            if (_meatCostText != null)
+            {
+                _meatCostText.text = meatRequired.ToString();
+                _meatCostText.color = CanAffordAmount(meatOwned, meatRequired) ? GameColors.white : GameColors.red;
+            }
+            if (_gemCostText != null)
+            {
+                _gemCostText.text = gemRequired.ToString();
+                _gemCostText.color = CanAffordAmount(gemOwned, gemRequired) ? GameColors.white : GameColors.red;
+            }
         }
 
         private void RefreshControls()
@@ -696,6 +769,12 @@ namespace IdleDefenseSurvival.Controller
         #endregion
 
         #region Job events
+
+        private void OnCurrencyChangedForCost(CurrencyType type, long oldAmount, long newAmount)
+        {
+            RefreshCost();
+            RefreshControls();
+        }
 
         private void OnJobStartedForList(string jobId)
         {

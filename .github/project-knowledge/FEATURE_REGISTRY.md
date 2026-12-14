@@ -15,6 +15,7 @@ This file is a routing index, not a claim of runtime readiness. Use the design i
 | Equipment | implemented | `Assets/Scripts/Equipment/` | Set bonus content remains unverified/empty where JSON is empty |
 | Crafting | implemented | `Assets/Scripts/Crafting/` | Scene access and Inspector queue wiring require Unity verification |
 | Pet system | implemented | `Assets/Scripts/Pet/`, `PetManager.cs` | Runtime scene and prefab wiring require Unity verification |
+| Laboratory | partial/unverified | `Assets/Scripts/Laboratory/`, `Assets/Resources/Data/Laboratory/dataLaboratoryRecipes.json` | Five-slot persistence, offline UTC research timers, cost transactions, runtime UI, and Skill/Card effects are implemented; Unity scene/Play Mode wiring and cost UX require verification |
 | Event system | partial/unverified | `Assets/Scripts/Events/` | Normal UI/start integration and some objective/reward gaps require verification |
 | VIP | implemented | `Assets/Scripts/Data/VIPData.cs` | Auto-collect is reserved unless an active call path is verified |
 | Victory retry | unverified | `Assets/Scripts/Controller/VictoryController.cs`, `Assets/Scripts/Core/SceneLoader.cs` | Manual retry reloads the same tier at Wave 1; VIP `maxSpeed` auto-retries after a visible 10-second countdown and restores the previous game speed. Unity Play Mode validation remains needed. |

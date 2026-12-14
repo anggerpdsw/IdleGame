@@ -89,10 +89,12 @@ Material-level (weighted over full pool, per tier): rock ~5,553 | cotton_thread 
 | Earth/Stone | Rock Golem, Stone Rhino, Cyclops, Rock Mimic, Crystal Cluster, Boulderling, Sand Worm, Crystal Ogre, Stone Titan, Stone Golem, Burrower | rock, stone_dust, sandstone, granite, corundum_powder |
 | Fire | Magma Golem, Fire Wisp, Fire Shaman, Fire Beetle, Embershard Golem, Flame Core, Lava Beast, Crimson Imp, Demon Pup, Infernal Lord | coal, coal_dust, charcoal, anthracite, extruded_charcoal |
 | Wood | Log Mimic, Thorn Hulk, Moss Slime, Swamp Brute, Mushroom Beast, Bramble Chief, Thorn Golem, Thorn Sprite, Forest Archer, Archer Elf | disposed_logs, logs, rough_lumber, fine_lumber, high_grade_lumber |
-| Metal/Skeleton | Steel Wolf, Skeleton Guard, Skeleton Raider, Skeleton Duelist, Goblin Ranger, Shield Kobold, Bone Archer, Guardian Golem, Sentinel, Watcher, Mecha Crawler | iron_dust, pig_iron, high_carbon_steel |
+| Metal/Skeleton | Steel Wolf, Skeleton Guard, Skeleton Raider, Skeleton Duelist, Goblin Ranger, Shield Kobold, Bone Archer, Guardian Golem, Sentinel, Watcher, Mecha Crawler | copper, iron_dust, pig_iron, high_carbon_steel |
 | Slime/Ooze | Green Slime, Aqua Slime, Purple Ooze, Elder Ooze, Moss Slime, Venom Lizard | organic_glue, concentrated_glue, strong_glue |
 | Insect/Thread | Hornet, Cannon Bug, Jet Beetle, Frost Beetle, Buzz Drone | cotton_thread, thick_thread, silk_thread, azureworm_silk |
 | Water/Ice | Ice Golem, Ice Mage, Ice Wisp, Ice Sprite, Frost Adept, Ice Wolf, Aqua Slime, Yeti, Water Spirit | cotton_thread, silk_thread, azureworm_silk |
+| Medicinal roots/herbs | Swamp Brute, Mushroom Beast, Burrower, Corrupted Drake, Steel Wolf, Ice Wolf | ginseng, mandrake_root, wolfsbane |
+| Poisonous alchemy herbs | Dark Sage, Venom Lizard, Moss Slime | nightshade, poison_ivy |
 | None/Dark/generic | Devourer, Void Puff, Void Mage, Dark Sage, Shadow Stalker, Ash Assassin, Night Rogue, Shadow Ninja, Rogue Imp, bats, orcs | rock, stone_dust, iron_dust; Devourer/DarkSage → dream_of_reminiscence |
 | BOSS | Infernal Lord, Stone Titan, Red-Eye Tank | common T1 + T2 + T3 + 1% T4 (elemental_essence / high_alloy_steel) |
 

@@ -1,0 +1,518 @@
+{
+  "defaultSkillRecipe": {
+    "id": "skill_default",
+    "name": "Skill Research",
+    "type": 0,
+    "targetId": "",
+    "maxLabLevel": 20,
+    "coinBase": 1000,
+    "coinGrowth": 1.22,
+    "meatBase": 100,
+    "meatGrowth": 1.18,
+    "durationBaseSeconds": 600,
+    "durationGrowth": 1.18,
+    "flatBonusPerLevel": 0,
+    "percentBonusPerLevel": 1,
+    "requiredItems": [
+      { "itemId": "ginger", "baseQuantity": 2, "growth": 1.18 },
+      { "itemId": "coal", "baseQuantity": 1, "growth": 1.22 }
+    ]
+  },
+  "defaultCardRecipe": {
+    "id": "card_default",
+    "name": "Card Research",
+    "type": 1,
+    "targetId": "",
+    "maxLabLevel": 10,
+    "coinBase": 1500,
+    "coinGrowth": 1.25,
+    "meatBase": 150,
+    "meatGrowth": 1.22,
+    "durationBaseSeconds": 900,
+    "durationGrowth": 1.22,
+    "flatBonusPerLevel": 0,
+    "percentBonusPerLevel": 0,
+    "requiredItems": [
+      { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.22 },
+      { "itemId": "charcoal", "baseQuantity": 2, "growth": 1.22 }
+    ]
+  },
+  "skillOverrides": [
+    {
+      "id": "defense_break",
+      "name": "Defense Break",
+      "type": 0,
+      "targetId": "DefenseBreak",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "nightshade", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.22 }
+      ]
+    },
+    {
+      "id": "multi_shoot_count",
+      "name": "Multi-Shot Count",
+      "type": 0,
+      "targetId": "MultiShootCount",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.05,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "ginger", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.23 }
+      ]
+    },
+    {
+      "id": "pierce_count",
+      "name": "Pierce Count",
+      "type": 0,
+      "targetId": "PierceCount",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.05,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 }
+      ]
+    },
+    {
+      "id": "life_steal",
+      "name": "Life Steal",
+      "type": 0,
+      "targetId": "LifeSteal",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "red_berry", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "organic_glue", "baseQuantity": 1, "growth": 1.20 }
+      ]
+    },
+    {
+      "id": "death_defy",
+      "name": "Death Defy",
+      "type": 0,
+      "targetId": "DeathDefy",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.22 },
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 }
+      ]
+    },
+    {
+      "id": "evasion",
+      "name": "Evasion",
+      "type": 0,
+      "targetId": "Evasion",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "butterfly_herb", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 }
+      ]
+    },
+    {
+      "id": "penetration",
+      "name": "Penetration",
+      "type": 0,
+      "targetId": "Penetration",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "ageratum", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 }
+      ]
+    },
+    {
+      "id": "element_mastery",
+      "name": "Element Mastery",
+      "type": 0,
+      "targetId": "ElementMastery",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "realgar", "baseQuantity": 2, "growth": 1.21 },
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 }
+      ]
+    },
+    {
+      "id": "metal_damage_bonus",
+      "name": "Metal Damage Bonus",
+      "type": 0,
+      "targetId": "MetalDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "copper", "baseQuantity": 2, "growth": 1.23 },
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.24 }
+      ]
+    },
+    {
+      "id": "wood_damage_bonus",
+      "name": "Wood Damage Bonus",
+      "type": 0,
+      "targetId": "WoodDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "elderwood", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "disposed_logs", "baseQuantity": 2, "growth": 1.18 }
+      ]
+    },
+    {
+      "id": "fire_damage_bonus",
+      "name": "Fire Damage Bonus",
+      "type": 0,
+      "targetId": "FireDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "black_henbane", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "charcoal", "baseQuantity": 2, "growth": 1.22 }
+      ]
+    },
+    {
+      "id": "water_damage_bonus",
+      "name": "Water Damage Bonus",
+      "type": 0,
+      "targetId": "WaterDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "serpentine_herb", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.21 }
+      ]
+    },
+    {
+      "id": "earth_damage_bonus",
+      "name": "Earth Damage Bonus",
+      "type": 0,
+      "targetId": "EarthDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.21 },
+        { "itemId": "rock", "baseQuantity": 2, "growth": 1.18 }
+      ]
+    },
+    {
+      "id": "lightning_damage_bonus",
+      "name": "Lightning Damage Bonus",
+      "type": 0,
+      "targetId": "LightningDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.23 },
+        { "itemId": "coal_dust", "baseQuantity": 2, "growth": 1.20 }
+      ]
+    },
+    {
+      "id": "wind_damage_bonus",
+      "name": "Wind Damage Bonus",
+      "type": 0,
+      "targetId": "WindDamageBonus",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "calathea", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 }
+      ]
+    },
+    {
+      "id": "interest_wave",
+      "name": "Interest Wave",
+      "type": 0,
+      "targetId": "InterestWave",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "golden_herb", "baseQuantity": 1, "growth": 1.22 }
+      ]
+    },
+    {
+      "id": "drop_rate",
+      "name": "Drop Rate",
+      "type": 0,
+      "targetId": "DropRate",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "nightshade", "baseQuantity": 2, "growth": 1.22 },
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.24 }
+      ]
+    },
+    {
+      "id": "cooldown_reduction",
+      "name": "Cooldown Reduction",
+      "type": 0,
+      "targetId": "CooldownReduction",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.25,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "ginger", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "organic_glue", "baseQuantity": 1, "growth": 1.20 }
+      ]
+    },
+    {
+      "id": "boss_damage",
+      "name": "Boss Damage",
+      "type": 0,
+      "targetId": "BossDamage",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.22 },
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 }
+      ]
+    },
+    {
+      "id": "elite_damage",
+      "name": "Elite Damage",
+      "type": 0,
+      "targetId": "EliteDamage",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0.5,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "wolfsbane", "baseQuantity": 2, "growth": 1.22 },
+        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 }
+      ]
+    },
+    {
+      "id": "hit_rate",
+      "name": "Hit Rate",
+      "type": 0,
+      "targetId": "HitRate",
+      "maxLabLevel": 20,
+      "coinBase": 1000,
+      "coinGrowth": 1.22,
+      "meatBase": 100,
+      "meatGrowth": 1.18,
+      "durationBaseSeconds": 600,
+      "durationGrowth": 1.18,
+      "flatBonusPerLevel": 0,
+      "percentBonusPerLevel": 0.5,
+      "requiredItems": [
+        { "itemId": "ageratum", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 }
+      ]
+    },
+    {
+      "id": "attack_range",
+      "name": "Attack Range",
+      "type": 0,
+      "targetId": "AttackRange",
+      "maxLabLevel": 20,
+      "coinBase": 1100,
+      "coinGrowth": 1.23,
+      "meatBase": 110,
+      "meatGrowth": 1.19,
+      "durationBaseSeconds": 660,
+      "durationGrowth": 1.19,
+      "flatBonusPerLevel": 0.05,
+      "percentBonusPerLevel": 0,
+      "requiredItems": [
+        { "itemId": "ginger", "baseQuantity": 2, "growth": 1.19 },
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 }
+      ]
+    },
+    {
+      "id": "attack_damage",
+      "name": "Attack Damage",
+      "type": 0,
+      "targetId": "AttackDamage",
+      "maxLabLevel": 25,
+      "coinBase": 1200,
+      "coinGrowth": 1.24,
+      "meatBase": 120,
+      "meatGrowth": 1.20,
+      "durationBaseSeconds": 720,
+      "durationGrowth": 1.20,
+      "flatBonusPerLevel": 0,
+      "percentBonusPerLevel": 1,
+      "requiredItems": [
+        { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 }
+      ]
+    },
+    {
+      "id": "attack_speed",
+      "name": "Attack Speed",
+      "type": 0,
+      "targetId": "AttackSpeed",
+      "maxLabLevel": 20,
+      "coinBase": 1100,
+      "coinGrowth": 1.23,
+      "meatBase": 110,
+      "meatGrowth": 1.19,
+      "durationBaseSeconds": 660,
+      "durationGrowth": 1.19,
+      "flatBonusPerLevel": 0,
+      "percentBonusPerLevel": 1,
+      "requiredItems": [
+        { "itemId": "ginger", "baseQuantity": 3, "growth": 1.19 },
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 }
+      ]
+    },
+    {
+      "id": "health_point",
+      "name": "Health Point",
+      "type": 0,
+      "targetId": "HealthPoint",
+      "maxLabLevel": 20,
+      "coinBase": 1300,
+      "coinGrowth": 1.24,
+      "meatBase": 180,
+      "meatGrowth": 1.21,
+      "durationBaseSeconds": 780,
+      "durationGrowth": 1.20,
+      "flatBonusPerLevel": 0,
+      "percentBonusPerLevel": 1,
+      "requiredItems": [
+        { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.22 },
+        { "itemId": "coal", "baseQuantity": 2, "growth": 1.20 }
+      ]
+    }
+  ],
+  "cardOverrides": []
+}

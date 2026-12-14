@@ -4,6 +4,7 @@ using IdleDefenseSurvival.Inventory;
 using IdleDefenseSurvival.Equipment;
 using IdleDefenseSurvival.Economy;
 using IdleDefenseSurvival.Crafting;
+using IdleDefenseSurvival.Laboratory;
 
 namespace IdleDefenseSurvival.Data
 {
@@ -43,5 +44,8 @@ namespace IdleDefenseSurvival.Data
 
         // Event System (v7)
         public EventSaveData eventData;
+
+        // Laboratory System (v9)
+        public LaboratorySaveData laboratoryData = new();
     }
 }

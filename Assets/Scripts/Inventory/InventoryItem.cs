@@ -308,7 +308,7 @@ namespace IdleDefenseSurvival.Inventory
         public int BaseCapacity = 80; // Width * Height
         public int MaxCapacity = 2000;
         public int ExpansionCostBase = 10; // Gem cost for first expansion
-        public float ExpansionCostMultiplier = 0.5f;
+        public float ExpansionCostMultiplier = 1.5f;
         public int SlotsPerExpansion = 8;
 
         public int GetExpansionCost(int currentExpansions)

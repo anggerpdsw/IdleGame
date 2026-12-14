@@ -11,6 +11,7 @@ using IdleDefenseSurvival.Stats;
 using IdleDefenseSurvival.SkillTree;
 using IdleDefenseSurvival.Upgrade;
 using IdleDefenseSurvival.Pet;
+using IdleDefenseSurvival.Laboratory;
 using IdleDefenseSurvival.Card.Behavior;
 using IdleDefenseSurvival.Events;
 
@@ -71,6 +72,7 @@ namespace IdleDefenseSurvival.Core
             EnsureSingleton<SkillTreeBonusManager>();
             EnsureSingleton<UpgradeManager>();
             EnsureSingleton<PetManager>();
+            EnsureSingleton<LaboratoryManager>();
             EnsureSingleton<CardRuntimeManager>();
 
             EnsureSingleton<EventService>();

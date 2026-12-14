@@ -103,6 +103,7 @@ Before modifying ANY game system:
 | Domain | File | Scope |
 |--------|------|-------|
 | **Pet System** | [PetSystem.md](./PetSystem.md) | Architecture, Voidling, skills, emergency mode |
+| **Laboratory** | [Laboratory_Design.md](./Laboratory_Design.md) | Five-slot research, recipe scaling, offline timers, Skill/Card effects |
 
 ---
 
@@ -162,6 +163,7 @@ PetSystem
 | Add UI feature | UI_Design + relevant domain doc (e.g., Equipment_Design for equipment UI) |
 | Change pet behavior | PetSystem, Combat_Design, StatusEffect_Design |
 | Modify economy/currency | Economy_Design, Reward_Design, DailyReward_Design |
+| Change Laboratory/skill-card research | Laboratory_Design, SaveManager_Design, Economy_Design, Card_Design |
 
 ---
 

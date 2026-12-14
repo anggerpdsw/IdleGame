@@ -1,12 +1,11 @@
 {
     "schema_version": 2,
-    "commit": "20df7495ba299517ec289242190b6c169ead8c43",
-    "indexed_at": "2026-12-12T01:09:31Z",
+    "commit": "3b6e4b0d93d9c1cbe2ef5f7f0a30bdf8418a14e5",
+    "indexed_at": "2026-12-14T05:35:40Z",
     "project": "F-UNITY-IdleGame",
-    "nodes": 14049,
-    "edges": 54462,
-    "original_size": 45744128,
-    "compressed_size": 8071248,
-    "compression_level": 3,
-    "reconcile_basis": "git-clean-head"
+    "nodes": 14365,
+    "edges": 56010,
+    "original_size": 46858240,
+    "compressed_size": 8248949,
+    "compression_level": 3
 }

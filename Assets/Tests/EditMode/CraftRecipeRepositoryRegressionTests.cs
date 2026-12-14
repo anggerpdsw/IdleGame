@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using IdleDefenseSurvival.Crafting;
 using IdleDefenseSurvival.Items;
+using IdleDefenseSurvival.Controller;
 using NUnit.Framework;
 
 namespace IdleDefenseSurvival.Tests
@@ -57,6 +58,32 @@ namespace IdleDefenseSurvival.Tests
             var repository = new CraftRecipeRepository();
 
             Assert.IsEmpty(repository.GetRecipesForItem("  "));
+        }
+
+        [Test]
+        public void CraftCostAffordability_WhiteWhenOwnedMeetsRequired()
+        {
+            Assert.IsTrue(CraftingUIController.CanAffordAmount(100, 100));
+        }
+
+        [Test]
+        public void CraftCostAffordability_FalseWhenOwnedIsBelowRequired()
+        {
+            Assert.IsFalse(CraftingUIController.CanAffordAmount(99, 100));
+        }
+
+        [Test]
+        public void CraftCostAffordability_AllCurrenciesMustBeAffordable()
+        {
+            var cost = new CurrencySnapshot(
+                gold: 500,
+                gem: 20,
+                additionalCosts: new[] { new CostEntry { CurrencyId = "Meat", Amount = 250 } });
+
+            Assert.IsTrue(CraftingUIController.CanAffordCurrency(cost, 500, 20, 250));
+            Assert.IsFalse(CraftingUIController.CanAffordCurrency(cost, 499, 20, 250));
+            Assert.IsFalse(CraftingUIController.CanAffordCurrency(cost, 500, 19, 250));
+            Assert.IsFalse(CraftingUIController.CanAffordCurrency(cost, 500, 20, 249));
         }
     }
 }

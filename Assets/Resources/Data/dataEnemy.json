@@ -907,6 +907,13 @@
       "element": "Metal",
       "exp": 11,
       "dropItems": [{
+          "ItemId": "wolfsbane",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "iron_dust",
           "MinCount": 1,
           "MaxCount": 2,
@@ -1466,7 +1473,7 @@
       "element": "Metal",
       "exp": 10,
       "dropItems": [{
-          "ItemId": "iron_dust",
+          "ItemId": "copper",
           "MinCount": 1,
           "MaxCount": 2,
           "Weight": 0.3,
@@ -1763,6 +1770,13 @@
       "element": "None",
       "exp": 12,
       "dropItems": [{
+          "ItemId": "nightshade",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "rock",
           "MinCount": 1,
           "MaxCount": 1,
@@ -2367,7 +2381,7 @@
       "element": "Metal",
       "exp": 4,
       "dropItems": [{
-          "ItemId": "iron_dust",
+          "ItemId": "copper",
           "MinCount": 1,
           "MaxCount": 2,
           "Weight": 0.4125,
@@ -3464,6 +3478,13 @@
       "element": "Wood",
       "exp": 8,
       "dropItems": [{
+          "ItemId": "ginseng",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "disposed_logs",
           "MinCount": 1,
           "MaxCount": 2,
@@ -3628,6 +3649,13 @@
       "element": "Wood",
       "exp": 9,
       "dropItems": [{
+          "ItemId": "poison_ivy",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "organic_glue",
           "MinCount": 1,
           "MaxCount": 2,
@@ -3742,6 +3770,13 @@
       "element": "None",
       "exp": 9,
       "dropItems": [{
+          "ItemId": "mandrake_root",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "rock",
           "MinCount": 1,
           "MaxCount": 1,
@@ -3856,6 +3891,20 @@
       "element": "None",
       "exp": 7,
       "dropItems": [{
+          "ItemId": "nightshade",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
+          "ItemId": "poison_ivy",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "organic_glue",
           "MinCount": 1,
           "MaxCount": 2,
@@ -3927,6 +3976,13 @@
       "element": "None",
       "exp": 8,
       "dropItems": [{
+          "ItemId": "mandrake_root",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "rock",
           "MinCount": 1,
           "MaxCount": 1,
@@ -4141,6 +4197,13 @@
       "element": "Wood",
       "exp": 10,
       "dropItems": [{
+          "ItemId": "ginseng",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "disposed_logs",
           "MinCount": 1,
           "MaxCount": 2,
@@ -4704,6 +4767,13 @@
       "element": "Water",
       "exp": 10,
       "dropItems": [{
+          "ItemId": "wolfsbane",
+          "MinCount": 1,
+          "MaxCount": 2,
+          "Weight": 0.25,
+          "MinTier": 1
+        },
+        {
           "ItemId": "cotton_thread",
           "MinCount": 1,
           "MaxCount": 2,

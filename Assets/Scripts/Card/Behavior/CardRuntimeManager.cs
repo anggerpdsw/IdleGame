@@ -5,6 +5,7 @@ using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Manager;
 using IdleDefenseSurvival.Enemy;
 using IdleDefenseSurvival.Card.Behavior.Implementations;
+using IdleDefenseSurvival.Laboratory;
 
 namespace IdleDefenseSurvival.Card.Behavior
 {
@@ -66,7 +67,8 @@ namespace IdleDefenseSurvival.Card.Behavior
                 if (string.IsNullOrEmpty(cardId)) continue;
                 var level = inventory.GetCardLevel(cardId);
                 if (level < 1) level = 1;
-                EquipCard(cardId, level);
+                int labLevel = LaboratoryManager.Instance?.GetCardLevel(cardId) ?? 0;
+                EquipCard(cardId, level + labLevel);
             }
         }
 

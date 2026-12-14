@@ -18,6 +18,7 @@ using IdleDefenseSurvival.Mission;
 using System.Linq;
 using IdleDefenseSurvival.Stats;
 using IdleDefenseSurvival.SkillTree;
+using IdleDefenseSurvival.Laboratory;
 // ponytail: CraftTransactionJournal removed; re-add when journal feature returns.
 
 namespace IdleDefenseSurvival.Manager
@@ -285,6 +286,11 @@ namespace IdleDefenseSurvival.Manager
             if (CanSave) _cardInventoryDirty = true;
         }
 
+        public void MarkLaboratoryDirty()
+        {
+            // Laboratory has no separate cache: GatherAllData reads the manager directly.
+        }
+
         // Helper for CardManager pity counters (persistence layer)
         public int GetInt(string key)
         {
@@ -431,6 +437,14 @@ namespace IdleDefenseSurvival.Manager
             data.inventory ??= new Dictionary<string, long>();
             data.missions ??= new List<MissionInstance>();
             data.pets ??= new List<Pet.PetSaveEntry>();
+            data.laboratoryData ??= new LaboratorySaveData();
+
+            // v8 -> v9: Laboratory persistence added.
+            if (data.version < 9)
+            {
+                data.laboratoryData = new LaboratorySaveData();
+                data.version = 9;
+            }
 
             // v6 → v7 migration: Event System added
             if (data.version < 7)
@@ -506,6 +520,7 @@ namespace IdleDefenseSurvival.Manager
                 _currentIdleReward  = new IdleRewardData();
                 _currentDailyReward = new DailyRewardSaveData();
                 _cardInventoryData  = new CardInventoryData();
+                LaboratoryManager.Instance?.LoadSaveData(new LaboratorySaveData());
 
                 Debug.Log("[SaveManager] All data reset.");
             }
@@ -919,6 +934,9 @@ namespace IdleDefenseSurvival.Manager
             var skillTreeBonus = SkillTreeBonusManager.Instance != null ? SkillTreeBonusManager.Instance.GetSaveData() : null;
             var pets = Pet.PetManager.Instance != null ? Pet.PetManager.Instance.GetSaveData() : new List<Pet.PetSaveEntry>();
             var eventData = Events.EventService.Instance != null ? Events.EventService.Instance.GetSaveData() : null;
+            var laboratoryData = LaboratoryManager.Instance != null
+                ? LaboratoryManager.Instance.GetSaveData()
+                : new LaboratorySaveData();
 
             // Update account.maxPet before gathering
             if (account != null && Pet.PetManager.Instance != null)
@@ -944,7 +962,8 @@ namespace IdleDefenseSurvival.Manager
                 missions = missions,
                 skillTreeBonus = skillTreeBonus,
                 pets = pets,
-                eventData = eventData
+                eventData = eventData,
+                laboratoryData = laboratoryData
             };
         }
 
@@ -1020,6 +1039,7 @@ namespace IdleDefenseSurvival.Manager
             ApplyInventoryData(data.inventoryData);
             ApplyEquipmentData(data.equipmentData);
             ApplyPetData(data.pets, data.account?.maxPet ?? GameConstants.PET_START_SLOT);
+            LaboratoryManager.Instance?.LoadSaveData(data.laboratoryData);
 
             // Restore craft queue (after InventoryService loaded, for offline progress)
             if (CraftingManager.Instance != null && data.craftQueue != null)

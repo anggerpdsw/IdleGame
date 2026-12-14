@@ -35,7 +35,7 @@
 **Current version (verified `GameConstants.cs`):**
 
 ```csharp
-public const int CURRENT_SAVE_VERSION = 8;
+public const int CURRENT_SAVE_VERSION = 9;
 ```
 
 **Version history:**
@@ -47,6 +47,7 @@ public const int CURRENT_SAVE_VERSION = 8;
 - v6: Added card behavior-driven architecture save state
 - v7: Added event system save state
 - v8: Added triggered incident deduplication state
+- v9: Added Laboratory slots, research timers, Skill levels, and Card levels
 
 ---
 

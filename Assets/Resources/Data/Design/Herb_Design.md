@@ -77,3 +77,19 @@ TIER 3
 ├── Luck Potion
 ├── Experience Potion
 └── Berserker Potion
+
+## Enemy Drop Sources
+
+The five Laboratory/potion herbs added after the initial herb catalog have two
+Tier 1 monster sources each:
+
+| Herb | Enemy sources | Rationale |
+|---|---|---|
+| Ginseng | Swamp Brute, Mushroom Beast | Forest/root herb sources |
+| Nightshade | Dark Sage, Venom Lizard | Poisonous/dark alchemy sources |
+| Wolfsbane | Steel Wolf, Ice Wolf | Wolf-specific source |
+| Mandrake Root | Burrower, Corrupted Drake | Underground/root-themed sources |
+| Poison Ivy | Moss Slime, Venom Lizard | Swamp/poison plant sources |
+
+Each entry uses `MinCount: 1`, `MaxCount: 2`, `Weight: 0.25`, and
+`MinTier: 1`. No combat stats or spawn weights were changed.

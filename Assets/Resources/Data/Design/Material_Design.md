@@ -19,6 +19,7 @@ Struktur materialmu sekarang menjadi :
 │   ├── Stone Dust
 │   ├── Granite
 │   ├── Sandstone
+│   ├── Copper
 │   ├── Iron Dust
 │   ├── Corundum Powder
 │   └── Rubstone Powder
