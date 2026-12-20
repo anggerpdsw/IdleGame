@@ -301,3 +301,19 @@ Template:
 - Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. Unity EditMode/PlayMode tests were not run.
 - Remaining issues: Verify upgrade previews, insufficient-balance handling, and bulk upgrades in Unity Play Mode.
 
+## 2026-12-20 - Laboratory linear Skill upgrade pricing
+- Request: Make Laboratory Skill upgrade costs and research duration grow linearly, with higher starting values for more gameplay-impactful Skills.
+- Systems: Laboratory Skill recipe scaling, Skill research affordability, duration preview, and Skill recipe data.
+- Files changed: `Assets/Scripts/Laboratory/LaboratoryData.cs`, `Assets/Scripts/Laboratory/LaboratoryManager.cs`, `Assets/Resources/Data/Laboratory/dataLaboratoryRecipes.json`, `Assets/Tests/EditMode/LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `FEATURE_REGISTRY.md`, and this history.
+- Decisions: Skill Gold, Meat, and duration equal their per-Skill base multiplied by target level. All current non-`None` SkillTypes have explicit bases, tiered from utility skills to high-impact attack/survival skills. Skill costs no longer use the shared income floor; Card progression and its 2.51-hour income floor are unchanged.
+- Verification: JSON validation confirmed 42 profiles cover all current non-`None` SkillTypes; `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 40 warnings and 0 errors; `git diff --check` passed. Unity EditMode/PlayMode tests were not run.
+- Remaining issues: Verify visual balance and long-duration research pacing in Play Mode.
+
+## 2026-12-20 - Laboratory Skill level cap expansion
+- Request: Raise Skill Laboratory level caps to 250 without allowing max-level Skills to become overpowered.
+- Systems: Skill level caps, per-level modifiers, Skill material scaling, and max-level regression coverage.
+- Files changed: `Assets/Scripts/Laboratory/LaboratoryData.cs`, `Assets/Scripts/Laboratory/LaboratoryManager.cs`, `Assets/Resources/Data/Laboratory/dataLaboratoryRecipes.json`, `Assets/Tests/EditMode/LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `FEATURE_REGISTRY.md`, and this history.
+- Decisions: Set all current Skill caps to 250 and reduce per-level bonuses proportionally to preserve their prior total at maximum level. Skill material quantity uses linear growth from its unlock level to avoid exponential overflow; Card caps and scaling remain unchanged.
+- Verification: JSON/formula checks confirmed all 42 Skill profiles use level 250 and their prior max bonuses are preserved; `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. Unity EditMode/PlayMode tests were not run.
+- Remaining issues: Verify late-game pacing and max-level balance in Play Mode.
+

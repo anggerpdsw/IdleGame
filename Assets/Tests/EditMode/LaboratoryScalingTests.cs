@@ -13,10 +13,11 @@ namespace IdleDefenseSurvival.Tests
     public sealed class LaboratoryScalingTests
     {
         [Test]
-        public void RecipeCosts_IncreaseWithTargetLevel()
+        public void SkillRecipeCostsAndDuration_IncreaseLinearly()
         {
             var recipe = new LaboratoryRecipe
             {
+                type = LaboratoryTargetType.Skill,
                 coinBase = 1000,
                 coinGrowth = 1.25f,
                 meatBase = 100,
@@ -25,9 +26,30 @@ namespace IdleDefenseSurvival.Tests
                 durationGrowth = 1.25f
             };
 
-            Assert.That(recipe.GetCoinCost(2), Is.GreaterThan(recipe.GetCoinCost(1)));
-            Assert.That(recipe.GetMeatCost(2), Is.GreaterThan(recipe.GetMeatCost(1)));
-            Assert.That(recipe.GetDurationSeconds(2), Is.GreaterThan(recipe.GetDurationSeconds(1)));
+            Assert.That(recipe.GetCoinCost(1), Is.EqualTo(1000));
+            Assert.That(recipe.GetCoinCost(2), Is.EqualTo(2000));
+            Assert.That(recipe.GetMeatCost(2), Is.EqualTo(200));
+            Assert.That(recipe.GetDurationSeconds(2), Is.EqualTo(600));
+            Assert.That(recipe.GetDurationSeconds(3), Is.EqualTo(900));
+        }
+
+        [Test]
+        public void CardRecipeCosts_KeepConfiguredGrowth()
+        {
+            var recipe = new LaboratoryRecipe
+            {
+                type = LaboratoryTargetType.Card,
+                coinBase = 1000,
+                coinGrowth = 1.25f,
+                meatBase = 100,
+                meatGrowth = 1.25f,
+                durationBaseSeconds = 300,
+                durationGrowth = 1.25f
+            };
+
+            Assert.That(recipe.GetCoinCost(2), Is.EqualTo(1250));
+            Assert.That(recipe.GetMeatCost(2), Is.EqualTo(125));
+            Assert.That(recipe.GetDurationSeconds(2), Is.EqualTo(375));
         }
 
         [Test]
@@ -63,10 +85,11 @@ namespace IdleDefenseSurvival.Tests
         }
 
         [Test]
-        public void RecipeCurrencyCosts_NeverFallBelowIncomeEstimate()
+        public void CardRecipeCurrencyCosts_NeverFallBelowIncomeEstimate()
         {
             var recipe = new LaboratoryRecipe
             {
+                type = LaboratoryTargetType.Card,
                 coinBase = 1000,
                 coinGrowth = 1.25f,
                 meatBase = 100,
@@ -81,9 +104,9 @@ namespace IdleDefenseSurvival.Tests
         }
 
         [Test]
-        public void ItemQuantity_UsesRecipeScalingAndNeverDropsBelowOne()
+        public void SkillItemQuantity_ScalesLinearlyAndNeverDropsBelowOne()
         {
-            var recipe = new LaboratoryRecipe();
+            var recipe = new LaboratoryRecipe { type = LaboratoryTargetType.Skill };
             var requirement = new LaboratoryItemRequirement
             {
                 baseQuantity = 2,
@@ -93,6 +116,32 @@ namespace IdleDefenseSurvival.Tests
             Assert.That(recipe.GetItemQuantity(requirement, 1), Is.EqualTo(2));
             Assert.That(recipe.GetItemQuantity(requirement, 3), Is.GreaterThan(2));
             Assert.That(recipe.GetItemQuantity(requirement, 0), Is.GreaterThanOrEqualTo(1));
+        }
+
+        [Test]
+        public void SkillMaterials_ScaleLinearlyThroughLevel250()
+        {
+            var recipe = new LaboratoryRecipe { type = LaboratoryTargetType.Skill };
+            var requirement = new LaboratoryItemRequirement
+            {
+                baseQuantity = 2,
+                growth = 1.2f
+            };
+
+            Assert.That(recipe.GetItemQuantity(requirement, 250), Is.EqualTo(102));
+        }
+
+        [Test]
+        public void CardItemQuantity_KeepsConfiguredExponentialGrowth()
+        {
+            var recipe = new LaboratoryRecipe { type = LaboratoryTargetType.Card };
+            var requirement = new LaboratoryItemRequirement
+            {
+                baseQuantity = 2,
+                growth = 1.2f
+            };
+
+            Assert.That(recipe.GetItemQuantity(requirement, 10), Is.EqualTo(10));
         }
 
         [Test]
@@ -260,7 +309,7 @@ namespace IdleDefenseSurvival.Tests
         }
 
         [Test]
-        public void DefaultSkillRecipe_ShouldUseRelativeOnePercentBonus()
+        public void DefaultSkillRecipe_ShouldPreserveTheOriginalCapAtLevel250()
         {
             TextAsset json = Resources.Load<TextAsset>("Data/Laboratory/dataLaboratoryRecipes");
             Assert.That(json, Is.Not.Null);
@@ -269,7 +318,11 @@ namespace IdleDefenseSurvival.Tests
                 JsonConvert.DeserializeObject<LaboratoryRecipeContainer>(json.text);
 
             Assert.That(container?.defaultSkillRecipe?.flatBonusPerLevel, Is.EqualTo(0f));
-            Assert.That(container?.defaultSkillRecipe?.percentBonusPerLevel, Is.EqualTo(1f));
+            Assert.That(container?.defaultSkillRecipe?.maxLabLevel, Is.EqualTo(250));
+            Assert.That(container?.defaultSkillRecipe?.percentBonusPerLevel, Is.EqualTo(0.08f));
+            Assert.That(
+                container.defaultSkillRecipe.percentBonusPerLevel * container.defaultSkillRecipe.maxLabLevel,
+                Is.EqualTo(20f).Within(0.001f));
         }
 
         [Test]
@@ -289,11 +342,57 @@ namespace IdleDefenseSurvival.Tests
             LaboratoryRecipe attackRange = container.skillOverrides.Find(r =>
                 r != null && r.targetId == "AttackRange");
 
-            Assert.That(attackDamage?.percentBonusPerLevel, Is.EqualTo(1f));
+            Assert.That(attackDamage?.maxLabLevel, Is.EqualTo(250));
+            Assert.That(attackDamage?.percentBonusPerLevel, Is.EqualTo(0.1f));
             Assert.That(attackDamage?.flatBonusPerLevel, Is.EqualTo(0f));
-            Assert.That(healthPoint?.percentBonusPerLevel, Is.EqualTo(1f));
+            Assert.That(healthPoint?.maxLabLevel, Is.EqualTo(250));
+            Assert.That(healthPoint?.percentBonusPerLevel, Is.EqualTo(0.08f));
             Assert.That(healthPoint?.flatBonusPerLevel, Is.EqualTo(0f));
-            Assert.That(attackRange?.flatBonusPerLevel, Is.EqualTo(0.05f));
+            Assert.That(attackRange?.flatBonusPerLevel, Is.EqualTo(0.004f));
+        }
+
+        [Test]
+        public void EverySkillType_HasAnExplicitLaboratoryCostAndDurationBase()
+        {
+            TextAsset json = Resources.Load<TextAsset>("Data/Laboratory/dataLaboratoryRecipes");
+            Assert.That(json, Is.Not.Null);
+
+            LaboratoryRecipeContainer container =
+                JsonConvert.DeserializeObject<LaboratoryRecipeContainer>(json.text);
+            Assert.That(container?.skillOverrides, Is.Not.Null);
+            var skillIds = new HashSet<string>(
+                container.skillOverrides.ConvertAll(recipe => recipe.targetId),
+                System.StringComparer.OrdinalIgnoreCase);
+
+            foreach (IdleDefenseSurvival.Stats.SkillType skill
+                in System.Enum.GetValues(typeof(IdleDefenseSurvival.Stats.SkillType)))
+            {
+                if (skill == IdleDefenseSurvival.Stats.SkillType.None)
+                    continue;
+
+                Assert.That(skillIds.Contains(skill.ToString()), Is.True,
+                    $"{skill} needs its own Laboratory cost and duration base.");
+            }
+        }
+
+        [Test]
+        public void HighImpactSkills_HaveHigherLinearCostAndResearchTimeBases()
+        {
+            TextAsset json = Resources.Load<TextAsset>("Data/Laboratory/dataLaboratoryRecipes");
+            Assert.That(json, Is.Not.Null);
+
+            LaboratoryRecipeContainer container =
+                JsonConvert.DeserializeObject<LaboratoryRecipeContainer>(json.text);
+            LaboratoryRecipe attackDamage = container.skillOverrides.Find(recipe =>
+                recipe != null && recipe.targetId == "AttackDamage");
+            LaboratoryRecipe knockbackForce = container.skillOverrides.Find(recipe =>
+                recipe != null && recipe.targetId == "KnockbackForce");
+
+            Assert.That(attackDamage.coinBase, Is.GreaterThan(knockbackForce.coinBase));
+            Assert.That(attackDamage.meatBase, Is.GreaterThan(knockbackForce.meatBase));
+            Assert.That(
+                attackDamage.durationBaseSeconds,
+                Is.GreaterThan(knockbackForce.durationBaseSeconds));
         }
 
         [Test]
@@ -309,10 +408,12 @@ namespace IdleDefenseSurvival.Tests
             foreach (LaboratoryRecipe recipe in container.skillOverrides)
             {
                 if (recipe == null) continue;
-                Assert.That(recipe.flatBonusPerLevel, Is.LessThan(1f),
-                    $"{recipe.targetId} has a flat Laboratory bonus that is too large.");
-                Assert.That(recipe.percentBonusPerLevel, Is.LessThanOrEqualTo(1f),
-                    $"{recipe.targetId} has a percent Laboratory bonus that is too large.");
+                Assert.That(recipe.maxLabLevel, Is.EqualTo(250),
+                    $"{recipe.targetId} must use the shared Skill cap.");
+                Assert.That(recipe.flatBonusPerLevel * recipe.maxLabLevel, Is.LessThanOrEqualTo(10f),
+                    $"{recipe.targetId} exceeds the previous maximum flat bonus.");
+                Assert.That(recipe.percentBonusPerLevel * recipe.maxLabLevel, Is.LessThanOrEqualTo(25f),
+                    $"{recipe.targetId} exceeds the previous maximum percent bonus.");
             }
         }
 

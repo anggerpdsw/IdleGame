@@ -29,28 +29,56 @@ Skill cards and player skills are selected from the Laboratory detail UI. Only o
 
 Costs come from `dataLaboratoryRecipes.json`.
 
-For target level `n`, scaling is:
+For a Skill target level `n`, scaling is linear:
+
+- Gold: `coinBase * n`
+- Meat: `meatBase * n`
+- Duration: `durationBaseSeconds * n`
+- Material quantity: `round(baseQuantity * (1 + (growth - 1) * (n - requiredFromLevel)))`
+
+Every current non-`None` `SkillType` has a maximum Laboratory level of 250 and its
+own starting Gold, Meat, and duration bases. Higher-impact Skills start with higher
+bases. Skill materials also scale linearly from their unlock level so requirements
+remain representable and usable at level 250.
+
+The per-level stat bonuses are reduced in proportion to the increased cap, preserving
+each Skill's previous maximum total bonus. For example, Attack Damage remains capped
+at +25%, Health Point at +20%, and Attack Range at +1. This increases the number of
+incremental upgrades without making a max-level Skill stronger than before.
+
+Each current Skill's `skillOverrides` entry defines its Gold, Meat, and duration base
+according to gameplay impact. Direct combat and survival stats have higher starting
+bases than situational or utility stats. Skill cost and duration do not use exponential
+growth or an income-based minimum; changing wave income or game speed cannot change a
+Skill's displayed or charged price.
+
+Card material quantities retain exponential recipe growth.
+
+Card targets retain their existing progression formula:
 
 - Gold: `max(round(coinBase * coinGrowth^(n-1)), Gold income earned over targetUpgradeIncomeHours)`
 - Meat: `max(round(meatBase * meatGrowth^(n-1)), Meat income earned over targetUpgradeIncomeHours)`
 - Duration: `round(durationBaseSeconds * durationGrowth^(n-1))`
-- Item: `round(itemBaseQuantity * itemGrowth^(n-requiredFromLevel))`, starting at
-  `requiredFromLevel`; a material is not required or displayed before that target level.
+- Material quantity: `round(baseQuantity * growth^(n-requiredFromLevel))`
 
-The shared `targetUpgradeIncomeHours` setting in `dataLaboratoryRecipes.json` is currently 2.51.
+Materials start at `requiredFromLevel`; a material is not required or displayed before that target level.
+
+The `targetUpgradeIncomeHours` setting in `dataLaboratoryRecipes.json` is currently 2.51
+and applies to Card costs only.
 The income estimate uses the greater of (a) the highest saved average same-currency income per wave
 multiplied by the number of wave cycles expected in that many real-time hours at normal 1x game
 speed, and (b) the matching daily reward prorated by `targetUpgradeIncomeHours / 24`. A run's total
 income is divided by the number of waves in that run; the game-speed button does not change the
 price. Wave duration comes from the active `WaveManager`; if none exists, the estimate uses
 `dataWave.json`. The run average is a progression-aware estimate, not a guaranteed 2.51-hour earnings
-forecast. Existing per-level recipe growth remains a minimum cost when it exceeds this estimate.
+forecast. For Card research, recipe growth remains a minimum cost when it exceeds this estimate.
 
 `LaboratoryManager.TryGetUpgradeCosts` is the authoritative price calculation used by the preview,
-affordability validation, and atomic research transaction. Invalid or missing wave timing prevents
-research from starting instead of silently falling back to an unscaled recipe price. The default
-recipe supports every Skill/Card without an override. Explicit `skillOverrides` and `cardOverrides`
-may replace the default for a target ID.
+affordability validation, and atomic research transaction. Invalid or missing wave timing blocks
+Card research rather than silently falling back to an unscaled recipe price. The default recipe
+supports future Skill/Card targets without an override; explicit `skillOverrides` and `cardOverrides`
+may replace the default for a target ID. All currently defined SkillTypes have explicit Skill
+recipes so their initial price and time reflect their impact.
 
 Material requirements are cumulative and progressive: recipes start with their base Herb/Mineral
 materials, then unlock additional themed materials at higher Laboratory levels. The current
@@ -89,13 +117,15 @@ The operation is represented through `SaveManager.TryExecuteAtomicSaveTransactio
   herb/mineral combinations (combat, survival, elemental, economy, and utility), with varied
   base quantities and growth curves. Default recipes remain fallbacks for future skill IDs.
 - Skill bonus scaling comes from each recipe's `flatBonusPerLevel` or `percentBonusPerLevel`.
-- The default Skill recipe uses `percentBonusPerLevel = 1`, so an ordinary skill gains 1% relative
-  scaling per Laboratory level. It does not add a generic `+1` flat value to every skill.
+- The default Skill recipe uses `percentBonusPerLevel = 0.08`, so an ordinary skill gains 0.08%
+  relative scaling per Laboratory level and remains capped at +20% at level 250. It does not add
+  a generic `+1` flat value to every skill.
 - Explicit overrides are required for skills where a flat unit, count, or chance is the safe scale:
-  Attack Range `+0.05` per level; Defense Break/Life Steal/Death Defy/Evasion/Penetration
-  `+0.25`; element and Boss/Elite damage `+0.5`; Pierce/Multi-Shot count `+0.05`; Hit Rate
-  `+0.5%` relative per level. Existing high-impact Attack Damage and Health Point overrides use
-  1% relative scaling instead of the former flat 2.5/25 bonuses.
+  Attack Range `+0.004` per level; Defense Break/Life Steal/Death Defy/Evasion/Penetration
+  `+0.02`; element and Boss/Elite damage `+0.04`; Pierce/Multi-Shot count `+0.004`; Hit Rate
+  `+0.04` percentage points per level. Attack Damage uses `+0.1%` and Health Point `+0.08%`
+  per level. Each configured per-level bonus is scaled so its maximum total matches the previous
+  level cap.
 - Card Laboratory levels add to the normal duplicate-based Card level only at runtime.
   They increase `CardRuntimeState.CurrentValue` through `CardData.CalculateValue(effectiveLevel)`;
   the normal Card duplicate level remains unchanged.

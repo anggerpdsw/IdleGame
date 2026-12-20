@@ -57,19 +57,25 @@ namespace IdleDefenseSurvival.Laboratory
         public List<LaboratoryItemRequirement> requiredItems = new();
 
         public long GetCoinCost(int level) =>
-            ScaleCost(coinBase, coinGrowth, level);
+            type == LaboratoryTargetType.Skill
+                ? ScaleLinearCost(coinBase, level)
+                : ScaleCost(coinBase, coinGrowth, level);
 
         public long GetCoinCost(int level, long minimumCost) =>
             Math.Max(GetCoinCost(level), Math.Max(0L, minimumCost));
 
         public long GetMeatCost(int level) =>
-            ScaleCost(meatBase, meatGrowth, level);
+            type == LaboratoryTargetType.Skill
+                ? ScaleLinearCost(meatBase, level)
+                : ScaleCost(meatBase, meatGrowth, level);
 
         public long GetMeatCost(int level, long minimumCost) =>
             Math.Max(GetMeatCost(level), Math.Max(0L, minimumCost));
 
         public long GetDurationSeconds(int level) =>
-            ScaleCost(durationBaseSeconds, durationGrowth, level);
+            type == LaboratoryTargetType.Skill
+                ? ScaleLinearCost(durationBaseSeconds, level)
+                : ScaleCost(durationBaseSeconds, durationGrowth, level);
 
         public int GetItemQuantity(LaboratoryItemRequirement requirement, int level)
         {
@@ -77,6 +83,16 @@ namespace IdleDefenseSurvival.Laboratory
             int requiredFromLevel = Math.Max(1, requirement.requiredFromLevel);
             int targetLevel = Math.Max(1, level);
             if (targetLevel < requiredFromLevel) return 0;
+
+            if (type == LaboratoryTargetType.Skill)
+            {
+                int levelsAboveUnlock = targetLevel - requiredFromLevel;
+                double linearQuantity = requirement.baseQuantity
+                    * (1d + (Math.Max(1f, requirement.growth) - 1d) * levelsAboveUnlock);
+                if (linearQuantity >= int.MaxValue) return int.MaxValue;
+                return Math.Max(1, (int)Math.Round(linearQuantity));
+            }
+
             float quantity = requirement.baseQuantity * MathF.Pow(
                 Math.Max(1f, requirement.growth),
                 targetLevel - requiredFromLevel);
@@ -88,6 +104,14 @@ namespace IdleDefenseSurvival.Laboratory
             float scaled = baseCost * MathF.Pow(Math.Max(1f, growth), Math.Max(0, level - 1));
             if (scaled >= long.MaxValue) return long.MaxValue;
             return Math.Max(0, (long)MathF.Round(scaled));
+        }
+
+        private static long ScaleLinearCost(long baseCost, int level)
+        {
+            long targetLevel = Math.Max(1, level);
+            if (baseCost <= 0) return 0;
+            if (baseCost > long.MaxValue / targetLevel) return long.MaxValue;
+            return baseCost * targetLevel;
         }
     }
 

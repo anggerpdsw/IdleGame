@@ -247,10 +247,11 @@ namespace IdleDefenseSurvival.Laboratory
                     name = type == LaboratoryTargetType.Skill ? "Skill Research" : "Card Research",
                     type = type,
                     targetId = targetId,
-                    maxLabLevel = type == LaboratoryTargetType.Skill ? 20 : 10,
+                    maxLabLevel = type == LaboratoryTargetType.Skill ? 250 : 10,
                     coinBase = type == LaboratoryTargetType.Skill ? 1000 : 1500,
                     meatBase = type == LaboratoryTargetType.Skill ? 100 : 150,
                     durationBaseSeconds = 600,
+                    percentBonusPerLevel = type == LaboratoryTargetType.Skill ? 0.08f : 0f,
                     requiredItems = new List<LaboratoryItemRequirement>
                     {
                         new() { itemId = "ginger", baseQuantity = 2, growth = 1.25f }
@@ -282,6 +283,13 @@ namespace IdleDefenseSurvival.Laboratory
             meatCost = 0;
             if (recipe == null || targetLevel < 1)
                 return false;
+
+            if (recipe.type == LaboratoryTargetType.Skill)
+            {
+                goldCost = recipe.GetCoinCost(targetLevel);
+                meatCost = recipe.GetMeatCost(targetLevel);
+                return true;
+            }
 
             double targetHours = _recipes?.targetUpgradeIncomeHours ?? 0d;
             if (targetHours <= 0 || double.IsNaN(targetHours) || double.IsInfinity(targetHours))
