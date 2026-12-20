@@ -1,8 +1,8 @@
 # SaveManager System Design — IdleDefenseSurvival
 
-**Purpose:** Central save/load orchestration, version management, migration, corruption handling.
+**Purpose:** Central save/load orchestration, current-schema validation, and corruption handling.
 
-**Last Updated:** 2026-10-01
+**Last Updated:** 2026-12-20
 
 ---
 
@@ -32,22 +32,20 @@
 
 ## 2. Save Version
 
-**Current version (verified `GameConstants.cs`):**
+**Current write version and supported read range (verified `GameConstants.cs`):**
 
 ```csharp
-public const int CURRENT_SAVE_VERSION = 9;
+public const int CURRENT_SAVE_VERSION = 1;
+public const int MIN_SUPPORTED_SAVE_VERSION = 1;
+public const int MAX_SUPPORTED_SAVE_VERSION = 9;
 ```
 
-**Version history:**
-- v1: Initial save structure
-- v2: Added per-domain save sections
-- v3: Added flat `Items[]` save layout
-- v4: Added pets array
-- v5: Moved `petUnlockedSlots` to top-level account/state data
-- v6: Added card behavior-driven architecture save state
-- v7: Added event system save state
-- v8: Added triggered incident deduplication state
-- v9: Added Laboratory slots, research timers, Skill levels, and Card levels
+New saves use version 1. The loader accepts versions 1 through 9 because those save
+changes are additive: missing current fields receive their data-type defaults, and a
+successfully loaded save is represented in memory as version 1. The next normal save
+writes version 1. Missing/invalid version stamps and versions outside the supported
+range remain blocked and preserved; incompatible inventory/equipment data also remains
+blocked unless an explicit lossless normalization exists.
 
 ---
 
@@ -58,7 +56,7 @@ public const int CURRENT_SAVE_VERSION = 9;
 ```csharp
 public class SaveData
 {
-    public int SaveVersion = GameConstants.CURRENT_SAVE_VERSION;
+    public int version = GameConstants.CURRENT_SAVE_VERSION;
     
     // Account progression
     public AccountData Account = new();
@@ -156,16 +154,19 @@ the schema or require a version bump.
 ### 4.2 LoadAll
 
 `SaveManager.LoadAll` uses `LoadFromDisk` to parse the JSON and check the integer
-`version` field **before** typed deserialization. Missing/invalid versions and versions
-outside `1..CURRENT_SAVE_VERSION` block loading; they are not treated as corruption or
-as a fresh save. Only after deserialization, legacy inventory checks, migration, and
-domain validation does the manager persist any changes and apply state.
+`version` field **before** typed deserialization. Versions 1 through 9 are accepted;
+typed data defaults fill fields absent from older additive saves, and loaded data is
+tagged with the current write version (1). Missing/invalid versions and versions
+outside the supported range are blocked; they are not treated as corruption or as a
+fresh save. Legacy inventory checks and domain validation still run before state is
+applied.
 
 An absent file initializes a new save. A zero-byte or malformed-JSON file follows the
 existing corruption path: it is renamed to `.corrupt` (or deleted if empty) and a fresh
-save is created. This fallback does not apply to a missing/invalid/future version or
-blocked legacy/domain data. A blocked load preserves the original file, keeps saving
-disabled, does not apply save state, and does not fire the successful-load notification.
+save is created. This fallback does not apply to a missing/invalid version, an
+out-of-range version, or a save blocked by legacy/domain validation. A blocked load
+preserves the original file, keeps saving disabled, does not apply save state, and does
+not fire the successful-load notification.
 
 Before application, `ValidateDomainSaveData` normalizes supported legacy equipment
 references, validates inventory data, then validates equipment references against the
@@ -173,37 +174,23 @@ inventory payload. Old equipment entries serialized as `EquippedItems[].Item` co
 full `InventoryItem`; its non-empty `InstanceId` is copied into the current top-level
 reference. The normalized ID must resolve to that exact inventory equipment instance.
 Missing or conflicting IDs and unresolved references block load rather than guessing by
-`ItemId` or discarding an equipped item. Successful version migration or equipment
+`ItemId` or discarding an equipped item. Saves with the old per-pet `unlockedSlots`
+field are blocked rather than silently dropping that value. Successful equipment
 normalization is durably persisted before state is applied.
 
 ---
 
-## 5. Save Version Migration
+## 5. Version Policy
 
-**Current implementation (`SaveManager.LoadFromDisk` and `UpgradeSave`):**
+New writes use the current v1 schema. The loader supports additive save versions 1–9:
+missing root and collection fields use current DTO defaults, and loaded data is tagged
+as v1 for the next save. This does not convert incompatible field shapes. Missing or
+invalid version stamps, versions outside the supported range, and data that fails
+inventory/equipment validation remain on disk with saving blocked.
 
-- The deserializer handles the v4→v5 `petUnlockedSlots` transition: it derives
-  `account.maxPet` from the first legacy pet entry, or uses `PET_START_SLOT` when no
-  usable entry exists.
-- `UpgradeSave` fills missing account, currency, spending, VIP, game-state, wave,
-  reward, card, legacy inventory dictionary, mission, and pet fields with defaults.
-- For versions below v7, it initializes missing event save data and advances the
-  in-memory version to v7.
-- For versions below v8, it initializes missing event data and
-  `triggeredIncidents`, then advances to v8.
-- Finally, supported saves are stamped `CURRENT_SAVE_VERSION` (currently v8). A
-  non-empty legacy `SaveData.inventory` dictionary is blocked before this migration
-  because no lossless conversion to the instance-based `inventoryData` format is
-  established.
-- Equipment's legacy `"Item"` compatibility field is handled by
-  `EquipmentSerializer.NormalizeLegacyReferences`, not by a global `SaveData` schema
-  migration. It copies only the nested item's stable `InstanceId`; it never matches on
-  `ItemId`.
-
-The migration code does not define separate transformation steps for every historical
-version. Do not infer a v1→v8 sequential migration pipeline from the version range. A
-version bump for a future non-additive schema change must add an explicit, lossless
-migration (and a focused compatibility test) before the new schema is shipped.
+When adding an additive field, provide a safe default in its save DTO. For incompatible
+schema changes, update the version bounds and define a lossless conversion or continue
+to block the affected save; never silently discard player data.
 
 ---
 
@@ -216,7 +203,7 @@ void InitializeNewSave()
 {
     _currentSave = new SaveData
     {
-        SaveVersion = CURRENT_SAVE_VERSION,
+        version = CURRENT_SAVE_VERSION,
         
         Account = new AccountData
         {
@@ -270,7 +257,7 @@ void InitializeNewSave()
 }
 ```
 
-Card save data contains owned card levels/duplicates, equipped card IDs, and the three pity counters in `CardInventoryData`. Owned-card records also contain optional World Breaker stack/kill-progress fields; older saves default these additive fields to zero. Slot counts, roll costs, pity thresholds, and duplicate requirements are runtime configuration from `Card/dataCard.json`. No save-version migration is required for these additive defaults.
+Card save data contains owned card levels/duplicates, equipped card IDs, and the three pity counters in `CardInventoryData`. Owned-card records also contain optional World Breaker stack/kill-progress fields; missing values within v1 default to zero. Slot counts, roll costs, pity thresholds, and duplicate requirements are runtime configuration from `Card/dataCard.json`.
 
 ---
 
@@ -283,7 +270,7 @@ SaveData BuildSaveData()
 {
     SaveData data = new()
     {
-        SaveVersion = CURRENT_SAVE_VERSION
+        version = CURRENT_SAVE_VERSION
     };
     
     // Account
@@ -466,8 +453,8 @@ requires an explicit user/product decision; do not overwrite or reset them impli
 ```
 [ ] SaveAll writes file correctly
 [ ] LoadAll reads file correctly
-[ ] Supported v1-v8 defaults and explicit migrations are verified
-[ ] Future/missing save versions are blocked without replacing the file
+[ ] Versions 1-9 load with missing-field defaults; missing, invalid, and out-of-range versions are blocked without replacing the file
+[ ] No save-version migrations are performed
 [ ] Legacy nested equipment Item.InstanceId normalizes and resolves exactly
 [ ] Missing/conflicting/unresolved legacy equipment references block without data loss
 [ ] Non-empty legacy SaveData.inventory is blocked without replacing the file

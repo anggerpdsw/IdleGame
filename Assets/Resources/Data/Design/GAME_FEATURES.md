@@ -125,7 +125,7 @@ Dokumen ini merangkum fitur yang ditemukan pada kode, data JSON, dan scene proye
 - Main menu menyediakan navigasi ke fitur utama, pemilihan tier, daily reward, dan mission.
 - UI berfungsi sebagai presentasi/pemanggil layanan domain; aturan utama berada di service/gameplay code.
 - Save mencakup account/currency, progres wave, inventory, equipment, card, crafting queue, mission, skill tree, pet, daily/idle reward, dan event.
-- Versi save yang tercatat di kode saat analisis adalah **v8**. Untuk perubahan schema, verifikasi kembali `GameConstants` dan jalur migrasi sebelum memperbarui dokumentasi versi.
+- Versi save aktif adalah **v1**. Loader hanya menerima versi ini; tidak ada migrasi untuk versi lain.
 - Keseimbangan dan definisi konten terutama bersumber dari JSON di `Assets/Resources/Data`.
 
 ## 11. Snapshot jumlah konten

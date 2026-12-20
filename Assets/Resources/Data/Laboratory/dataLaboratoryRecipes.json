@@ -1,4 +1,5 @@
 {
+  "targetUpgradeIncomeHours": 2.51,
   "defaultSkillRecipe": {
     "id": "skill_default",
     "name": "Skill Research",
@@ -15,7 +16,11 @@
     "percentBonusPerLevel": 1,
     "requiredItems": [
       { "itemId": "ginger", "baseQuantity": 2, "growth": 1.18 },
-      { "itemId": "coal", "baseQuantity": 1, "growth": 1.22 }
+      { "itemId": "coal", "baseQuantity": 1, "growth": 1.22 },
+      { "itemId": "ginseng", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+      { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+      { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+      { "itemId": "elemental_essence", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
     ]
   },
   "defaultCardRecipe": {
@@ -34,7 +39,9 @@
     "percentBonusPerLevel": 0,
     "requiredItems": [
       { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.22 },
-      { "itemId": "charcoal", "baseQuantity": 2, "growth": 1.22 }
+      { "itemId": "charcoal", "baseQuantity": 2, "growth": 1.22 },
+      { "itemId": "mandrake_root", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+      { "itemId": "normal_ruby", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 10 }
     ]
   },
   "skillOverrides": [
@@ -54,7 +61,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "nightshade", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.22 }
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.22 },
+        { "itemId": "poison_ivy", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -73,7 +84,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "ginger", "baseQuantity": 2, "growth": 1.18 },
-        { "itemId": "copper", "baseQuantity": 1, "growth": 1.23 }
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.23 },
+        { "itemId": "tiger_ear_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -92,7 +107,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 }
+        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 },
+        { "itemId": "wolfsbane", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "high_alloy_steel", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -111,7 +130,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "red_berry", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "organic_glue", "baseQuantity": 1, "growth": 1.20 }
+        { "itemId": "organic_glue", "baseQuantity": 1, "growth": 1.20 },
+        { "itemId": "ginseng", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "concentrated_glue", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "colored_glue", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "super_glue", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -130,7 +153,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.22 },
-        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 }
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 },
+        { "itemId": "salvia_root", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -149,7 +176,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "butterfly_herb", "baseQuantity": 2, "growth": 1.18 },
-        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 }
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 },
+        { "itemId": "ageratum", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "thick_thread", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "azureworm_silk", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "compound_thread", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -168,7 +199,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "ageratum", "baseQuantity": 2, "growth": 1.18 },
-        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 }
+        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 },
+        { "itemId": "poison_ivy", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -187,7 +222,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "realgar", "baseQuantity": 2, "growth": 1.21 },
-        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 }
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 },
+        { "itemId": "golden_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "normal_ruby", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_sapphire", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "rare_emerald", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -206,7 +245,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "copper", "baseQuantity": 2, "growth": 1.23 },
-        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.24 }
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.24 },
+        { "itemId": "golden_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "high_alloy_steel", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -225,7 +268,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "elderwood", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "disposed_logs", "baseQuantity": 2, "growth": 1.18 }
+        { "itemId": "disposed_logs", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "ligumaloes_wood", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "logs", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "fine_lumber", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "high_grade_lumber", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -244,7 +291,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "black_henbane", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "charcoal", "baseQuantity": 2, "growth": 1.22 }
+        { "itemId": "charcoal", "baseQuantity": 2, "growth": 1.22 },
+        { "itemId": "wolfsbane", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "anthracite", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "extruded_charcoal", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "elemental_essence", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -263,7 +314,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "serpentine_herb", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.21 }
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.21 },
+        { "itemId": "perfumedew_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "thick_thread", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "azureworm_silk", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "compound_thread", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -282,7 +337,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.21 },
-        { "itemId": "rock", "baseQuantity": 2, "growth": 1.18 }
+        { "itemId": "rock", "baseQuantity": 2, "growth": 1.18 },
+        { "itemId": "elecampane", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "granite", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "corundum_powder", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "rare_emerald", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -301,7 +360,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "copper", "baseQuantity": 1, "growth": 1.23 },
-        { "itemId": "coal_dust", "baseQuantity": 2, "growth": 1.20 }
+        { "itemId": "coal_dust", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "realgar", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "elemental_essence", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -320,7 +383,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "calathea", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 }
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 },
+        { "itemId": "nectar", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "thick_thread", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "azureworm_silk", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "compound_thread", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -339,7 +406,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "golden_herb", "baseQuantity": 1, "growth": 1.22 }
+        { "itemId": "golden_herb", "baseQuantity": 1, "growth": 1.22 },
+        { "itemId": "hibiscus", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "normal_ruby", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_sapphire", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "rare_emerald", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -358,7 +429,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "nightshade", "baseQuantity": 2, "growth": 1.22 },
-        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.24 }
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.24 },
+        { "itemId": "poison_ivy", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -377,7 +452,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "ginger", "baseQuantity": 2, "growth": 1.18 },
-        { "itemId": "organic_glue", "baseQuantity": 1, "growth": 1.20 }
+        { "itemId": "organic_glue", "baseQuantity": 1, "growth": 1.20 },
+        { "itemId": "salvia_root", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "concentrated_glue", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "colored_glue", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "super_glue", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -396,7 +475,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.22 },
-        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 }
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 },
+        { "itemId": "wolfsbane", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "high_alloy_steel", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -415,7 +498,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "wolfsbane", "baseQuantity": 2, "growth": 1.22 },
-        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 }
+        { "itemId": "iron_dust", "baseQuantity": 1, "growth": 1.22 },
+        { "itemId": "nightshade", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -434,7 +521,11 @@
       "percentBonusPerLevel": 0.5,
       "requiredItems": [
         { "itemId": "ageratum", "baseQuantity": 2, "growth": 1.18 },
-        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 }
+        { "itemId": "cotton_thread", "baseQuantity": 1, "growth": 1.20 },
+        { "itemId": "tiger_ear_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "thick_thread", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "azureworm_silk", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "compound_thread", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -453,7 +544,11 @@
       "percentBonusPerLevel": 0,
       "requiredItems": [
         { "itemId": "ginger", "baseQuantity": 2, "growth": 1.19 },
-        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 }
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 },
+        { "itemId": "tiger_ear_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -472,7 +567,12 @@
       "percentBonusPerLevel": 1,
       "requiredItems": [
         { "itemId": "ginseng", "baseQuantity": 2, "growth": 1.20 },
-        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 }
+        { "itemId": "pig_iron", "baseQuantity": 1, "growth": 1.25 },
+        { "itemId": "golden_herb", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "high_alloy_steel", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 },
+        { "itemId": "legendary_diamond", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 25 }
       ]
     },
     {
@@ -491,7 +591,11 @@
       "percentBonusPerLevel": 1,
       "requiredItems": [
         { "itemId": "ginger", "baseQuantity": 3, "growth": 1.19 },
-        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 }
+        { "itemId": "copper", "baseQuantity": 1, "growth": 1.24 },
+        { "itemId": "hibiscus", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "high_carbon_steel", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "refined_steel", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "steel_alloy", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     },
     {
@@ -510,7 +614,11 @@
       "percentBonusPerLevel": 1,
       "requiredItems": [
         { "itemId": "mandrake_root", "baseQuantity": 2, "growth": 1.22 },
-        { "itemId": "coal", "baseQuantity": 2, "growth": 1.20 }
+        { "itemId": "coal", "baseQuantity": 2, "growth": 1.20 },
+        { "itemId": "ginseng", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 5 },
+        { "itemId": "anthracite", "baseQuantity": 1, "growth": 1.15, "requiredFromLevel": 10 },
+        { "itemId": "extruded_charcoal", "baseQuantity": 1, "growth": 1.12, "requiredFromLevel": 15 },
+        { "itemId": "elemental_essence", "baseQuantity": 1, "growth": 1.10, "requiredFromLevel": 20 }
       ]
     }
   ],

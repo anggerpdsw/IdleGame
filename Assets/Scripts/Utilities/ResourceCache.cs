@@ -3,6 +3,7 @@ using System.Linq;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Pet;
 using IdleDefenseSurvival.Laboratory;
+using IdleDefenseSurvival.Stats;
 using Newtonsoft.Json;
 using UnityEngine;
 using static IdleDefenseSurvival.Events.EventService;
@@ -93,6 +94,14 @@ namespace IdleDefenseSurvival.Core
     {
         public static Sprite GetPetIcon(string petID)
             => ResourceCache.Load<Sprite>($"Art/Pet/{petID}");
+    }
+
+    public static class LaboratoryResources
+    {
+        public static Sprite GetSkillIcon(SkillType skill)
+            => skill == SkillType.None
+                ? null
+                : ResourceCache.Load<Sprite>($"Art/Laboratory/Skills/{skill}");
     }
     
     public static class PlayerResources

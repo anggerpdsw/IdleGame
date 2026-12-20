@@ -319,9 +319,9 @@ public class InventorySaveData
     public int Capacity; // BaseCapacity + expansions
     public long LastModifiedTimestamp;
     /// <summary>Flat list, one entry per occupied slot, ordered by SlotIndex. Stackables + equipment.</summary>
-    public InventoryItemData[] Items;
+    public InventoryItemData[] Items = Array.Empty<InventoryItemData>();
     /// <summary>Socketed gem instances (GemInstanceId-keyed). Runtime for socketed gems — never part of a stack.</summary>
-    public GemInstanceData[] SocketedGems;
+    public GemInstanceData[] SocketedGems = Array.Empty<GemInstanceData>();
 
     // Migration helper: captures old "Config" field from v3 saves during deserialization.
     // Not written back on save (ShouldSerialize pattern).

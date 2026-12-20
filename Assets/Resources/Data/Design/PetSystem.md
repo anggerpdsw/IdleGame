@@ -56,7 +56,7 @@ Update() → Check Emergency Flag (IsEmergencyMode)
 | `ProjectilePool` | Pet basic attacks | Reuse existing pool, no new projectile system |
 | `EnemyStatusEffectController` | Apply Slow/DoT/CC | `AddEffect(new SlowStatus(...))` |
 | `Player.OnHealthChanged` | Emergency mode trigger | Event subscription in `PetManager.Awake()` |
-| `SaveManager` | Pet persistence | New `pets` array in `SaveData` v4 |
+| `SaveManager` | Pet persistence | `pets` array in the current `SaveData` v1 schema |
 | `ServiceLocator` | Service registration | `ServiceLocator.PetService` |
 
 ---
@@ -380,15 +380,15 @@ public class PetSaveEntry
     public long experience;        // Current XP
     public int evolutionStage;     // 0 = base, 1 = evolved
     public bool isEquipped;        // Currently equipped?
-    public float currentStamina = -1f; // -1 = unset (v4 backward compat)
+    public float currentStamina = -1f; // -1 = unset
 }
 ```
 
-### 7.2 SaveData Schema (Version 4)
+### 7.2 SaveData Schema (Current version 1)
 
 ```json
 {
-  "version": 4,
+  "version": 1,
   "pets": [
     {
       "instanceId": "a1b2c3d4-...",
@@ -403,18 +403,11 @@ public class PetSaveEntry
 }
 ```
 
-### 7.3 Save Migration (v3 → v4)
+### 7.3 Save Compatibility
 
-```csharp
-// In SaveManager.UpgradeSave()
-if (data.version < 4)
-{
-    data.pets ??= new List<PetSaveEntry>();
-}
-
-// Backward compatibility: old saves without currentStamina default to -1
-// On load: if currentStamina >= 0, restore exact value; else start at full stamina
-```
+The current game accepts only save version 1 and has no save-version migration.
+New saves serialize `currentStamina`; missing stamina values use the runtime's
+full-stamina default.
 
 ### 7.4 Save/Load Flow
 
@@ -856,7 +849,7 @@ public class PetSaveEntry
     public long experience;
     public int evolutionStage;
     public bool isEquipped;
-    public float currentStamina = -1f; // -1 = unset (v4 compat)
+    public float currentStamina = -1f; // -1 = unset
 }
 ```
 

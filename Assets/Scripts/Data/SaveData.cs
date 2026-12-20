@@ -13,25 +13,25 @@ namespace IdleDefenseSurvival.Data
     {
         public int version = GameConstants.CURRENT_SAVE_VERSION;
         public long saveTimestamp = DateTime.Now.Ticks;
-        public AccountData account;
-        public CurrencyData currency;
-        public SpendingData spending;
-        public VipData vip;
-        public GameStateData gameState;
-        public WaveProgressData waveProgress;
-        public IdleRewardData idleReward;
-        public DailyRewardSaveData dailyReward;
-        public Dictionary<string, long> inventory;
+        public AccountData account = new();
+        public CurrencyData currency = new();
+        public SpendingData spending = new();
+        public VipData vip = new();
+        public GameStateData gameState = new();
+        public WaveProgressData waveProgress = new();
+        public IdleRewardData idleReward = new();
+        public DailyRewardSaveData dailyReward = new();
+        public Dictionary<string, long> inventory = new();
 
         // Card system data
-        public CardInventoryData cardInventory;
+        public CardInventoryData cardInventory = new();
 
         // New Inventory & Equipment systems
-        public InventorySaveData inventoryData;
-        public EquipmentSaveData equipmentData;
+        public InventorySaveData inventoryData = InventorySaveData.CreateEmpty();
+        public EquipmentSaveData equipmentData = EquipmentSaveData.CreateEmpty();
 
         // Crafting system
-        public CraftQueueSaveData craftQueue;
+        public CraftQueueSaveData craftQueue = new();
 
         // Mission System
         public List<MissionInstance> missions = new();
@@ -39,13 +39,13 @@ namespace IdleDefenseSurvival.Data
         // SkillTreeBonus System
         public SkillTreeBonusData skillTreeBonus = new();
 
-        // Pet System (v4)
+        // Pet System
         public List<Pet.PetSaveEntry> pets = new();
 
-        // Event System (v7)
-        public EventSaveData eventData;
+        // Event System
+        public EventSaveData eventData = new();
 
-        // Laboratory System (v9)
+        // Laboratory System
         public LaboratorySaveData laboratoryData = new();
     }
 }

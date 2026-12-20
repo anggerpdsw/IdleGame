@@ -35,6 +35,7 @@ namespace IdleDefenseSurvival.Laboratory
         public string itemId;
         public int baseQuantity = 1;
         public float growth = 1.2f;
+        public int requiredFromLevel = 1;
     }
 
     [Serializable]
@@ -58,8 +59,14 @@ namespace IdleDefenseSurvival.Laboratory
         public long GetCoinCost(int level) =>
             ScaleCost(coinBase, coinGrowth, level);
 
+        public long GetCoinCost(int level, long minimumCost) =>
+            Math.Max(GetCoinCost(level), Math.Max(0L, minimumCost));
+
         public long GetMeatCost(int level) =>
             ScaleCost(meatBase, meatGrowth, level);
+
+        public long GetMeatCost(int level, long minimumCost) =>
+            Math.Max(GetMeatCost(level), Math.Max(0L, minimumCost));
 
         public long GetDurationSeconds(int level) =>
             ScaleCost(durationBaseSeconds, durationGrowth, level);
@@ -67,9 +74,12 @@ namespace IdleDefenseSurvival.Laboratory
         public int GetItemQuantity(LaboratoryItemRequirement requirement, int level)
         {
             if (requirement == null) return 0;
+            int requiredFromLevel = Math.Max(1, requirement.requiredFromLevel);
+            int targetLevel = Math.Max(1, level);
+            if (targetLevel < requiredFromLevel) return 0;
             float quantity = requirement.baseQuantity * MathF.Pow(
                 Math.Max(1f, requirement.growth),
-                Math.Max(0, level - 1));
+                targetLevel - requiredFromLevel);
             return Math.Max(1, (int)MathF.Round(quantity));
         }
 
@@ -84,9 +94,41 @@ namespace IdleDefenseSurvival.Laboratory
     [Serializable]
     public class LaboratoryRecipeContainer
     {
+        public double targetUpgradeIncomeHours = 2.51d;
         public LaboratoryRecipe defaultSkillRecipe;
         public LaboratoryRecipe defaultCardRecipe;
         public List<LaboratoryRecipe> skillOverrides = new();
         public List<LaboratoryRecipe> cardOverrides = new();
+    }
+
+    public static class LaboratoryCostCalculator
+    {
+        public static long EstimateIncomeCost(
+            long rewardPerWave,
+            double waveCycleSeconds,
+            double targetHours,
+            double gameSpeed,
+            long dailyReward)
+        {
+            if (rewardPerWave < 0)
+                throw new ArgumentOutOfRangeException(nameof(rewardPerWave));
+            if (dailyReward < 0)
+                throw new ArgumentOutOfRangeException(nameof(dailyReward));
+            if (waveCycleSeconds <= 0 || double.IsNaN(waveCycleSeconds) || double.IsInfinity(waveCycleSeconds))
+                throw new ArgumentOutOfRangeException(nameof(waveCycleSeconds));
+            if (targetHours <= 0 || double.IsNaN(targetHours) || double.IsInfinity(targetHours))
+                throw new ArgumentOutOfRangeException(nameof(targetHours));
+            if (gameSpeed <= 0 || double.IsNaN(gameSpeed) || double.IsInfinity(gameSpeed))
+                throw new ArgumentOutOfRangeException(nameof(gameSpeed));
+
+            double estimatedWaves = Math.Ceiling(targetHours * 3600d * gameSpeed / waveCycleSeconds);
+            double waveIncome = rewardPerWave * estimatedWaves;
+            double dailyIncome = dailyReward * targetHours / 24d;
+            double estimate = Math.Max(waveIncome, dailyIncome);
+            if (double.IsInfinity(estimate) || estimate >= long.MaxValue)
+                return long.MaxValue;
+
+            return Math.Max(0L, (long)Math.Ceiling(estimate));
+        }
     }
 }

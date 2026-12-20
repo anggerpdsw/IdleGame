@@ -88,6 +88,21 @@ namespace IdleDefenseSurvival
         public static readonly Color dailyDefault        = new Color32(41, 41, 51, 255);
         public static readonly Color waveInterYellow     = new Color32(255, 204, 51, 255);
 
+        // ===== Laboratory =====
+        public static readonly Color laboratoryCostAffordable   = new Color32(80, 220, 120, 255);
+        public static readonly Color laboratoryCostUnaffordable = new Color32(240, 90, 90, 255);
+        public static readonly Color laboratoryCatalogBackground = new Color32(33, 50, 78, 255);
+        public static readonly Color laboratoryLevelBadge = new Color32(218, 238, 255, 255);
+        public static readonly Color laboratorySelectionHighlight = new Color32(82, 190, 255, 90);
+        public static readonly Color laboratorySlotBackground = new Color32(34, 48, 75, 255);
+        public static readonly Color laboratoryLockedSlot = new Color32(50, 55, 74, 255);
+        public static readonly Color laboratoryEmptySlot = new Color32(25, 48, 76, 255);
+        public static readonly Color laboratoryActiveSlot = new Color32(29, 62, 96, 255);
+        public static readonly Color laboratoryProgressTrack = new Color32(10, 24, 42, 255);
+        public static readonly Color laboratoryProgressFill = new Color32(69, 190, 255, 255);
+        public static readonly Color laboratoryClaimButton = new Color32(80, 210, 120, 255);
+        public static readonly Color laboratoryUnlockButton = new Color32(54, 112, 180, 255);
+
         // ===== Debug / Gizmos (alpha via WithAlpha) =====
         public static readonly Color debugBlueGizmo      = new Color32(0, 128, 255, 255);
         public static readonly Color debugYellowGizmo    = new Color32(255, 255, 0, 255);

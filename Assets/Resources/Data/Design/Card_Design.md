@@ -269,7 +269,7 @@ When adding a card:
 7. Verify equip/unequip cleanup, save/load ownership, pooled projectile reset, repeated triggers, and max-level roll filtering.
 8. Update this document and any affected domain docs.
 
-No save-version migration is required. World Breaker adds two optional fields to the existing owned-card record (`WorldBreakerStacks` and `WorldBreakerKillProgress`); old saves deserialize these as zero. Other card progression/configuration remains runtime data in `dataCard.json`.
+World Breaker uses two fields in the current owned-card record (`WorldBreakerStacks` and `WorldBreakerKillProgress`); missing values within the current save schema default to zero. Other card progression/configuration remains runtime data in `dataCard.json`.
 
 ---
 

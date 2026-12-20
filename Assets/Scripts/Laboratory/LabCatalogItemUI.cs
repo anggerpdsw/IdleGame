@@ -30,20 +30,20 @@ namespace IdleDefenseSurvival.Laboratory
         {
             if (TryGetComponent<Image>(out var root))
             {
-                root.color = new Color32(33, 50, 78, 255);
+                root.color = GameColors.laboratoryCatalogBackground;
                 root.raycastTarget = true;
             }
             if (_iconImage != null)
                 _iconImage.preserveAspect = true;
             if (_levelBadgeText != null)
             {
-                _levelBadgeText.color = new Color32(218, 238, 255, 255);
+                _levelBadgeText.color = GameColors.laboratoryLevelBadge;
                 _levelBadgeText.fontSize = 18f;
             }
             if (_selectedHighlight != null)
             {
                 if (_selectedHighlight.TryGetComponent<Image>(out var highlight))
-                    highlight.color = new Color32(82, 190, 255, 90);
+                    highlight.color = GameColors.laboratorySelectionHighlight;
             }
         }
 

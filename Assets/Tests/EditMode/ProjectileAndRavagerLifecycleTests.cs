@@ -231,7 +231,7 @@ namespace IdleDefenseSurvival.Tests
             SetField(_ravager, "_chargeDuration", 2f);
             SetField(_ravager, "_chargeSpeedMultiplier", 8f);
             SetField(_ravager, "_lastFixedUpdateTime", Time.time - 1f);
-            GameObject dizzyEffect = new GameObject("DizzyEffect");
+            GameObject dizzyEffect = new("DizzyEffect");
             dizzyEffect.transform.SetParent(_ravagerObject.transform);
             SetField(_ravager, "_dizzyEffect", dizzyEffect);
         }

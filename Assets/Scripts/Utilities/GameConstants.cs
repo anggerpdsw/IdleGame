@@ -4,7 +4,9 @@ namespace IdleDefenseSurvival
 {
     public static class GameConstants
     {
-        public const int CURRENT_SAVE_VERSION = 9; // v9 = Laboratory slots/research/skill-card levels; v8 = Event incident dedup (triggeredIncidents); v7 = Event System added (EventSaveData); v6 = Card system refactor (behavior-driven architecture); v5 = petUnlockedSlots moved to top-level; v4 = pets array added; v3 = flat Items[] save; category derived from ItemId; slot via SlotIndex
+        public const int CURRENT_SAVE_VERSION = 1;
+        public const int MIN_SUPPORTED_SAVE_VERSION = 1;
+        public const int MAX_SUPPORTED_SAVE_VERSION = 9;
         public const int MAX_WAVE_PER_TIER = 350;
         public const int MAX_MISSION = 6;
         public const int BASE_LEVEL = 7903;

@@ -50,7 +50,6 @@ namespace IdleDefenseSurvival.Laboratory
         private void Awake()
         {
             ResolveReferences();
-            EnsureProgressPercentText();
             ApplyVisualTheme();
             if (_unlockButton != null)
                 _unlockButton.onClick.AddListener(OnUnlockClicked);
@@ -161,17 +160,17 @@ namespace IdleDefenseSurvival.Laboratory
         public void ApplyVisualTheme()
         {
             if (TryGetComponent<Image>(out var root))
-                root.color = new Color32(34, 48, 75, 255);
+                root.color = GameColors.laboratorySlotBackground;
 
             if (TryGetComponent<RectTransform>(out var rootRect))
                 rootRect.sizeDelta = new Vector2(600f, 154f);
 
             if (_lockedStateGroup != null)
-                StyleStateImage(_lockedStateGroup, new Color32(50, 55, 74, 255));
+                StyleStateImage(_lockedStateGroup, GameColors.laboratoryLockedSlot);
             if (_emptyStateGroup != null)
-                StyleStateImage(_emptyStateGroup, new Color32(25, 48, 76, 255));
+                StyleStateImage(_emptyStateGroup, GameColors.laboratoryEmptySlot);
             if (_activeStateGroup != null)
-                StyleStateImage(_activeStateGroup, new Color32(29, 62, 96, 255));
+                StyleStateImage(_activeStateGroup, GameColors.laboratoryActiveSlot);
 
             if (_skillIcon != null)
             {
@@ -181,42 +180,23 @@ namespace IdleDefenseSurvival.Laboratory
             if (_progressSlider != null)
             {
                 if (_progressSlider.TryGetComponent<Image>(out var sliderImage))
-                    sliderImage.color = new Color32(10, 24, 42, 255);
+                    sliderImage.color = GameColors.laboratoryProgressTrack;
                 Image fillImage = _progressSlider.fillRect != null
                     ? _progressSlider.fillRect.GetComponent<Image>()
                     : null;
                 if (fillImage != null)
-                    fillImage.color = new Color32(69, 190, 255, 255);
+                    fillImage.color = GameColors.laboratoryProgressFill;
             }
             if (_claimButton != null)
-                _claimButton.GetComponent<Image>().color = new Color32(80, 210, 120, 255);
+                _claimButton.GetComponent<Image>().color = GameColors.laboratoryClaimButton;
             if (_unlockButton != null)
-                _unlockButton.GetComponent<Image>().color = new Color32(54, 112, 180, 255);
+                _unlockButton.GetComponent<Image>().color = GameColors.laboratoryUnlockButton;
         }
 
         private static void StyleStateImage(GameObject state, Color color)
         {
             if (state.TryGetComponent<Image>(out var image))
                 image.color = color;
-        }
-
-        private void EnsureProgressPercentText()
-        {
-            if (_progressPercentText != null || _progressSlider == null) return;
-
-            var go = new GameObject("ProgressPercentText", typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(_progressSlider.transform, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-
-            _progressPercentText = go.GetComponent<TextMeshProUGUI>();
-            _progressPercentText.text = "0%";
-            _progressPercentText.fontSize = 14f;
-            _progressPercentText.alignment = TextAlignmentOptions.Center;
-            _progressPercentText.color = Color.white;
         }
 
         public void SetUnlockInteractable(bool interactable)

@@ -16,6 +16,63 @@ Template:
 - Remaining issues:
 ```
 
+## 2026-12-20 - Additive save version compatibility
+- Request: Fix the version-9 save load error by defaulting fields missing from an older additive save; write new saves as version 1.
+- Systems: SaveManager version validation, SaveData defaults, inventory/equipment collection defaults, and save documentation.
+- Files changed: `SaveManager.cs`, `SaveData.cs`, `GameConstants.cs`, `IInventoryService.cs`, `IEquipmentService.cs`, `SaveMigrationRegressionTests.cs`, `SaveManager_Design.md`, design `README.md`, `CLAUDE.md`, and this history.
+- Existing systems reused: Existing `SaveManager.LoadFromDisk`, `NormalizeSaveDefaults`, and inventory/equipment validation.
+- Decisions: Accept versions 1-9, default absent current-schema fields, tag loaded data with the current write version 1, and block versions outside the supported range. Do not convert incompatible field shapes (including legacy per-pet `unlockedSlots`) or discard the original blocked save.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; scoped `git diff --check` passed. EditMode tests were not run because Unity was already active.
+- Remaining issues: Runtime load/save/reload and Unity EditMode validation remain unverified.
+
+## 2026-12-20 - Laboratory material cost row layout
+- Request: Make `MaterialCostSlotPrefab` visible and readable in the Laboratory detail view.
+- Systems: Scene-authored Laboratory cost list, vertical layout sizing, and prefab TMP/Image presentation.
+- Files changed: `MaterialCostSlotPrefab.prefab`, `Laboratory.unity`, `Laboratory_Design.md`, and this history.
+- Existing systems reused: The scene's existing `VerticalLayoutGroup`, prefab hierarchy, and Laboratory palette.
+- Decisions: The cost container controls child height, but the row prefab did not declare a preferred height, so its text layout could collapse. Added a 40-pixel `LayoutElement`, widened the row/container, and adjusted text alignment/autosizing.
+- Verification: Confirmed the prefab's component references and LayoutElement script GUID; prefab/design-doc `git diff --check` passed. Unity visual preview was not rerun. The broader scene diff contains unrelated trailing whitespace in serialized empty fields, left untouched.
+- Remaining issues: Confirm the updated layout at normal resolution and with later-level recipes that show more materials.
+
+## 2026-12-20 - Laboratory income-scaled currency costs
+- Request: Balance Laboratory Gold and Meat upgrade costs against progression income; target approximately 2.51 hours of normal game income per upgrade.
+- Systems: Laboratory recipes, wave progression, daily reward estimates, UI affordability preview, and atomic research payment.
+- Files changed: `LaboratoryData.cs`, `LaboratoryManager.cs`, `LaboratoryUIController.cs`, `dataLaboratoryRecipes.json`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `FEATURE_REGISTRY.md`, and this history.
+- Existing systems reused: Per-wave highest earnings in `SaveManager`, wave duration in `WaveManager` / `dataWave.json`, `DailyRewardProvider`, and the existing atomic research transaction.
+- Decisions: Keep recipe level-growth costs as a minimum, and floor Gold/Meat costs to the larger of the best recorded wave earnings projected over 2.51 hours at the selected game speed or the prorated daily reward. Centralize calculation so UI, validation, and payment use the same amounts; fail closed if wave timing cannot be resolved.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors; recipe JSON parsed with target hours 6; changed-scope `git diff --check` passed. VS Code could not discover `LaboratoryScalingTests.cs`, so the focused EditMode tests did not run.
+- Remaining issues: Best-per-wave save data is a high-water mark rather than an average; verify the estimate against live play income and tune `targetUpgradeIncomeHours` if needed.
+
+## 2026-12-20 - Individual Laboratory Skill icons
+- Request: Give every Laboratory Skill its own name-matched icon and load it through the existing resource cache.
+- Systems: Laboratory catalog, selected Skill detail, active research slots, Resources assets, and EditMode coverage.
+- Files changed: `ResourceCache.cs`, `LaboratoryUIController.cs`, `LaboratoryScalingTests.cs`, 42 Skill icon PNGs with Unity metadata, `Laboratory_Design.md`, `FEATURE_REGISTRY.md`, and this history.
+- Agents/skills: feature-implementation, unity-scene-integration.
+- Existing systems reused: `SkillType`, `ResourceCache.Load<Sprite>`, and the scene-authored category filter icons.
+- Decisions: Add one icon named after each of the 42 non-`None` `SkillType` values; load icons only when a Skill is displayed, cache them per Laboratory controller, and report a missing icon once. Keep category filter and Card icons unchanged.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 unrelated warnings and 0 errors; all 42 PNGs are distinct 128x128 sprites with unique Unity GUIDs; changed-scope `git diff --check` passed.
+- Remaining issues: Unity EditMode execution and in-Editor import/scene display validation were unavailable.
+
+## 2026-12-14 - Laboratory completed-research claim freeze
+- Request: Reduce the Laboratory freeze reported when research has completed and can be claimed.
+- Systems: Laboratory claim flow, stat modifiers, Card runtime notifications, UI refresh, and EditMode coverage.
+- Files changed: `LaboratoryManager.cs`, `LaboratoryUIController.cs`, `CardModifierService.cs`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `POINTS.md`, `FEATURE_REGISTRY.md`, and this history.
+- Agents/skills: bug-investigation.
+- Existing systems reused: `ModifierManager.UpdateModifier`, `CardRuntimeManager.UpgradeCard`, `CardModifierService` notifications, and `OnLaboratoryUpdated`.
+- Decisions: Apply only the changed Skill modifier on claim; avoid reinitializing equipped Cards while preserving dependent Card UI/stat notifications; rely on the manager's update event instead of refreshing the full UI twice. Keep the claim reentrancy guard and verify the UTC completion boundary.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. Added a claim-readiness EditMode regression test, but Unity EditMode and Play Mode execution were unavailable, so the exact runtime freeze remains unverified.
+- Remaining issues: If the stall persists, determine whether it occurs on scene entry or only after clicking Claim; synchronous `SaveManager.SaveAll()` remains on the successful claim path and may also contribute on slow storage.
+
+## 2026-12-16 - Laboratory skill categories and icons
+- Request: Remove the All filter, split Skill browsing into Attack, Defense, and Economy, and create icons for the Laboratory skill categories.
+- Systems: Laboratory catalog filters, SkillType categorization, scene tabs, resource sprites, and EditMode coverage.
+- Files changed: `LaboratoryUIController.cs`, `Laboratory.unity`, `LabSkill_Attack.png`, `LabSkill_Defense.png`, `LabSkill_Economy.png` with Unity metadata, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `POINTS.md`, `FEATURE_REGISTRY.md`, and this history.
+- Agents/skills: `unity-scene-integration`.
+- Existing systems reused: Existing Laboratory skill catalog cards, category-independent Card filter, `SkillType`, and UGUI/TMP tab group.
+- Decisions: Keep Cards as a separate filter; map all non-None `SkillType` values into exactly one of the three categories. Use the category icon for each corresponding skill card, detail view, and active research slot. Create the Card tab dynamically because the authored scene now uses all three existing tab objects for Skill categories.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors; changed-file `git diff --check` passed; static checks found all 42 non-None skills categorized and unique icon GUIDs. Unity EditMode execution, sprite import, and Play Mode scene visual/input verification were not run.
+- Remaining issues: Verify generated Card tab sizing and icon import/display in Unity Editor.
+
 ## 2026-12-14 - Inventory expansion cost balance
 - Request: Fix the decreasing inventory expansion Gem cost curve before release.
 - Systems: Inventory capacity configuration and EditMode cost regression coverage.

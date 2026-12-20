@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) and other coding agents when working with this repository.
 
-**Last Synchronized:** 2026-09-15 — EnemyAi refactor completed. God class decomposed into orchestrator + 5 specialized services. All major systems verified against source code. Documentation is current and accurate.
+**Last Synchronized:** 2026-12-20 — Save writes use v1 with additive compatibility for versions 1-9; save design documentation synchronized.
 
 ---
 
@@ -42,7 +42,7 @@ Before changing code:
    `Assets/Resources/Data/Design`
 4. Check related JSON data under:
    `Assets/Resources/Data`
-5. Preserve existing save compatibility unless the task explicitly requires a migration.
+5. Preserve existing save compatibility unless the user explicitly directs a new-game schema reset or a migration.
 6. Make the smallest correct change that fits the existing architecture.
 7. Update the relevant design documentation when the behavior, formula, data schema, or architecture changes.
 8. If no suitable design document exists, create one.
@@ -664,7 +664,7 @@ Verified against `Assets/Scripts/` and `Assets/Resources/Data/`. Paths are repo-
 | Crafting (own domain) | `Scripts/Crafting/CraftingManager.cs` is the entry point. Pipeline files in `Scripts/Crafting/`: `CraftRollService.cs`, `CraftValidator.cs`, `CraftRecipeValidationRunner.cs`, `CraftCostResolver.cs`, `CraftTransactionService.cs`, `CraftContextBuilder.cs`, `CraftPipeline.cs`, `CraftResultValidator.cs`, `CraftRewardBuilder.cs`, `CraftRewardService.cs`, `CraftCompletionService.cs`, `CraftPersistenceService.cs`, `CraftQueueService.cs`, `CraftModifiers.cs`, `CraftRecipeData.cs`, `CraftRecipeRepository.cs`, `CraftingConfig.cs`, `CraftData.cs`, `CraftJob.cs`, `AttributeRollService.cs`. UI: `Scripts/Crafting/JobEntryUI.cs`, `Scripts/Controller/CraftingController.cs`, `CraftingUIController.cs`, `CraftingRecipeEntry.cs`. Data: `Assets/Resources/Data/Crafting/dataConfigCrafting.json`, `Crafting/Equipment/dataBaseEquipment.json`, per-slot `Crafting/Equipment/dataRecipeHat.json` … `dataRecipeShoes.json`, `Crafting/Potion/dataRecipeHealthPotion.json`, `dataRecipeManaPotion.json`. **There is no `Scripts/Items/CraftService.cs`** — the file map in old CLAUDE.md is wrong. |
 | Potion (consumable subtypes) | `Assets/Resources/Data/Items/Potion/dataHealthPotion.json`, `dataManaPotion.json`; consumed via `Scripts/UI/Game/ItemConsumableUI.cs` |
 | Economy | `Scripts/Economy/EconomyManager.cs`, `Scripts/Economy/CurrencyData.cs`, `Scripts/Core/Interfaces/IEconomyService.cs` |
-| Save | `Scripts/Manager/SaveManager.cs` (root), `Scripts/Data/SaveData.cs`, `Scripts/Save/EquipmentSerializer.cs`, `Scripts/Save/InventorySerializer.cs`; constants: `Scripts/Utilities/GameConstants.cs` (`CURRENT_SAVE_VERSION = 8`) |
+| Save | `Scripts/Manager/SaveManager.cs` (root), `Scripts/Data/SaveData.cs`, `Scripts/Save/EquipmentSerializer.cs`, `Scripts/Save/InventorySerializer.cs`; constants: `Scripts/Utilities/GameConstants.cs` (`CURRENT_SAVE_VERSION = 1`) |
 | Daily | `Scripts/Daily/DailyRewardService.cs` (logic), `DailyRewardManager.cs`, `DailyRewardSaveData.cs`, `DailyRewardSlot.cs`, `DailyRewardUI.cs` |
 | Idle | `Scripts/IdleReward/IdleRewardManager.cs`, `IdleRewardUI.cs`, `IdleRewardData.cs` |
 | Ultimates | `Scripts/Ultimate/UltimateManager.cs` (registration host), `UltimateFactory.cs` (static registry), `IUltimateHandler.cs` (interface). 8 handler ids registered from `UltimateManager.Awake`: Void, Tank, Root, Bomb, Fountain, Cloud, Lightning, Shockwave. Definitions: `Assets/Resources/Data/Player/dataUltimate.json`. Handler implementations exist as separate files under `Scripts/Ultimate/` (e.g., `VoidHandler.cs`, `TankHandler.cs`, etc.). |
@@ -972,40 +972,38 @@ These domains exist in the codebase but were not in the original extension table
 
 ## 47.1 Save-version bumps
 
-Any non-additive `SaveData` shape change requires:
+New saves use version 1. The loader accepts additive save versions 1 through 9 and
+defaults fields absent from the current `SaveData`. It still blocks missing/invalid
+version stamps, versions outside that range, and incompatible inventory/equipment data.
+During development, an incompatible `SaveData` shape change requires:
 
 1. Bump `GameConstants.CURRENT_SAVE_VERSION` in `Scripts/Utilities/GameConstants.cs`.
-2. Add migration case in `SaveManager.LoadFromDisk` (or equivalent).
-3. Append the version row to §52 of this document.
-4. Test: load save at `version - 1` → upgrade → reload → confirm shape.
+2. Update the supported version bounds and define a lossless conversion or explicitly
+   block the incompatible save.
+3. Keep unsupported versions blocked; never silently discard player data.
+
+Add a migration only if preserving released player saves becomes a product requirement.
 
 ---
 
 # 48. SAVE VERSION LOG
 
-`GameConstants.CURRENT_SAVE_VERSION` is the authoritative version stamp written into every `SaveData`. Source of truth lives in `Scripts/Utilities/GameConstants.cs`.
-
-| Version | Date | Schema break | Migration |
-|---|---|---|---|
-| 4 | 2026-09 | `pets` array added (`List<PetSaveEntry>`) | backward compatible with v3; no migration needed for new array |
-| 5 | 2026-10 | `petUnlockedSlots` moved to top-level save data | migration/repair handled by `SaveManager` |
-| 6 | 2026-10 | card behavior-driven architecture save state added | migration/repair handled by `SaveManager` |
-| 7 | 2026-10 | event system save state (`EventSaveData`) added | migrate/initialize event state in `SaveManager` |
-| 8 | 2026-11 | event incident deduplication state (`triggeredIncidents`) added | migration/repair handled by `SaveManager` |
-| 3 | 2026-08 | flat `Items[]` save; category derived from `ItemId`; slot via `SlotIndex` | see `Scripts/Save/InventorySerializer.cs` and `Scripts/Save/EquipmentSerializer.cs`; old nested save shapes are normalized on load |
-| 2 | prior | per-domain nested save sections | superseded by v3 flat layout |
-| 1 | initial | first shipping save | superseded by v2 |
+`GameConstants.CURRENT_SAVE_VERSION` is the authoritative version stamp written into
+every new `SaveData`. Source of truth lives in `Scripts/Utilities/GameConstants.cs`.
+The current write schema is version 1; additive save versions 1 through 9 are readable
+with missing fields defaulted.
 
 ## 48.1 Reading the version
 
-`SaveData.version` is read by `SaveManager` before deserializing the rest of the payload. If on-disk version is below `CURRENT_SAVE_VERSION`, `SaveManager` runs the appropriate migration path, then writes back at the current version.
+`SaveData.version` is read by `SaveManager` before deserializing the rest of the payload.
+Versions 1 through 9 are accepted and loaded as current write version 1. Missing/invalid
+versions and versions outside the supported range are blocked without changing the
+original save; do not silently reset or discard user data.
 
-If on-disk version is **above** `CURRENT_SAVE_VERSION`, reject the save (do not silently downgrade — data loss). Surface a user-facing recovery flow.
-
-## 48.2 Adding a row
+## 48.2 Future schema changes
 
 ```text
-| <N+1> | <YYYY-MM> | <one-line schema break description> | <migration path summary + key files> |
+| <N+1> | <YYYY-MM> | <one-line schema break description> | <reset dev saves, or migration if preserving released saves is required> |
 ```
 
 Update this table in the same commit as the version bump.
@@ -1050,7 +1048,7 @@ All detailed system specifications (formerly §8-27 of this file) have been extr
 | `Mission_Design.md` | Mission system | 6 event types, lifecycle, cooldowns |
 | `VIP_Design.md` | VIP system | 3 bool flags, integrations |
 | `Crafting_Design.md` | Crafting system | Pipeline stages, queue management, VIP modifiers |
-| `SaveManager_Design.md` | Save/load system | Schema v1-v8, migration flows |
+| `SaveManager_Design.md` | Save/load system | Writes v1, additive compatibility v1-9, missing-field defaults, unsupported versions blocked |
 | **Technical** | | |
 | `ScenePersistence_Design.md` | Scene architecture | 6 scenes, DontDestroyOnLoad pattern |
 | `UI_Design.md` | UI architecture | Presentation layer principles, event-driven updates |
@@ -1258,7 +1256,7 @@ Integration points:
 - Projectiles: reuses `ProjectilePool.Instance.Get()` (zero duplication)
 - Status effects: `EnemyStatusEffectController.AddEffect(new SlowStatus(...))` (reuses existing system)
 - Emergency detection: subscribes to `Player.OnHealthChanged` event (zero polling)
-- Save: `List<PetSaveEntry>` in SaveData v4 (backward compatible with v3)
+- Save: `List<PetSaveEntry>` in the current SaveData v1 schema
 - Service: registered as `ServiceLocator.PetService`
 
 Performance:

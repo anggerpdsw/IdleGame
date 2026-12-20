@@ -21,6 +21,11 @@ namespace IdleDefenseSurvival.Card
         public static void Refresh()
         {
             CardRuntimeManager.Instance?.Initialize();
+            NotifyRuntimeChanged();
+        }
+
+        public static void NotifyRuntimeChanged()
+        {
             OnModifierChanged?.Invoke();
 
             // Trigger PlayerStatsManager to recompute derived stats and fire OnStatsChanged

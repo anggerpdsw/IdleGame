@@ -333,8 +333,8 @@ namespace IdleDefenseSurvival.Player
 
                 // Arc offset perpendicular to direction, fades as projectile approaches player
                 float arcStrength = Mathf.Clamp01(distToPlayer / _returnStartDistance);
-                Vector2 perpendicular = new Vector2(-direction.y, direction.x);
-                Vector2 arcOffset = perpendicular * _returnArcSign * _returnTurnFactor * arcStrength;
+                Vector2 perpendicular = new(-direction.y, direction.x);
+                Vector2 arcOffset = _returnArcSign * _returnTurnFactor * arcStrength * perpendicular;
                 direction = (direction + arcOffset).normalized;
             }
             else if (_target != null)
@@ -348,7 +348,7 @@ namespace IdleDefenseSurvival.Player
                 return;
             }
 
-            _rb.MovePosition(_rb.position + direction * effectiveSpeed * Time.fixedDeltaTime);
+            _rb.MovePosition(_rb.position + effectiveSpeed * Time.fixedDeltaTime * direction);
 
             // Rotate to face direction of movement
             float angle = Mathf.Atan2(direction.y, direction.x) * Mathf.Rad2Deg;

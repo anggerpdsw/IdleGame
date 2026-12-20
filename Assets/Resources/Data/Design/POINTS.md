@@ -47,9 +47,9 @@ verify the current repository state before acting.
   reuse existing services and avoid duplicate rules or managers.
 - Keep balance/configuration in the appropriate JSON, not hardcoded in gameplay
   code. Keep UI as presentation; domain services own validation and mutations.
-- Preserve save compatibility. If the `SaveData` shape changes, follow the
-  save-version and migration process documented in `CLAUDE.md` and
-  `SaveManager_Design.md`.
+- The current game accepts only save version 1 and has no migration path. Bump
+  the version and reset development saves for incompatible schema changes; add a
+  migration only if preserving released saves becomes a product requirement.
 - Use stable IDs for logic and persistence. Do not use display names as keys;
   distinguish definition `ItemId` from instance `InstanceId`.
 - Update the relevant design docs when behavior, formulas, data schemas, or
@@ -59,6 +59,28 @@ verify the current repository state before acting.
   Record exact validation and failures—never report an unrun check as passing.
 
 ## Latest Handoff
+
+### Laboratory scene UI and save version reset
+
+**Date:** 2026-12-20
+
+**Request:** Keep Laboratory presentation in the authored scene, remove runtime
+fallback UI, and reset save versioning to v1 without historical migrations.
+
+**Changes:** The Laboratory controller now uses the scene-authored filter
+buttons and EventSystem; prefab-generated data entries remain for dynamic
+catalog/slot/material content. Progress percentage text is authored in the slot
+prefab instead of created at runtime. The controller's scene references are
+serialized on the scene component, and its static panel theme/layout is
+serialized in the scene instead of found or applied at runtime. Save loading
+accepts only version 1 and does not run versioned migration code. Laboratory
+research duration text omits zero-valued units and shows total days, with focused
+EditMode regression cases.
+
+**Validation:** The final `dotnet build Assembly-CSharp.csproj --no-restore -m:1`
+succeeded with 5 existing warnings and 0 errors. The new duration EditMode cases
+and Unity scene/prefab import and Play Mode validation remain unverified while
+an Editor process is open.
 
 ### Inventory expansion cost balance
 
@@ -126,8 +148,40 @@ the focused EditMode regression test covers the item definition and two enemy so
 rebuild signatures, prevented duplicate event subscriptions, and disabled controller
 instances that do not own the scene slot/catalog hierarchy.
 
-**Validation:** Final C# build and whitespace checks pending. The exact runtime
-hang is not reproducible by static inspection; Unity Play Mode confirmation is needed.
+**Validation:** The current C# build succeeded with 5 warnings and 0 errors, and
+`git diff --check` passed. The exact runtime hang is not reproducible by static
+inspection; Unity Play Mode confirmation is still needed.
+
+### Laboratory completed-research claim hang
+
+**Status:** Claim-path work reduction and focused regression coverage implemented; runtime freeze verification remains pending.
+
+**Performance contributors removed:** A successful Skill claim rebuilt every Laboratory modifier,
+causing repeated modifier-change/stat-refresh notifications. The claim UI also refreshed the full
+Laboratory a second time after `OnLaboratoryUpdated` had already refreshed it.
+
+**Changes:** Claims now update only the affected Skill modifier (or equipped Card runtime state).
+Card claims still notify dependent UI/stat consumers without reinitializing every equipped Card. The
+UI relies on the manager's success event for its single full refresh and refreshes slot state only
+when a claim is stale or rejected. Added deterministic coverage for claim readiness boundaries.
+
+**Validation:** `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing
+warnings and 0 errors; `git diff --check` passed. EditMode tests and runtime freeze reproduction
+remain unverified in Unity.
+
+### Laboratory skill category filters and icons
+
+**Status:** Implemented; scene Play Mode appearance remains unverified.
+
+**Changes:** Removed the `Semua` catalog filter and split Skill browsing into `Attack`, `Defense`,
+and `Economy`, while keeping Card browsing separate. Every non-None `SkillType` maps to one category.
+Created dedicated Attack sword, Defense shield, and Economy coin/growth icons, displayed on skill
+catalog cards, selected-skill details, and active research slots.
+
+**Validation:** `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing
+warnings and 0 errors; `git diff --check` passed for the changed files. Static checks confirmed all
+42 non-None `SkillType` values map to a category and the new icon GUIDs are unique. Unity EditMode
+execution, sprite import, and scene Play Mode checks remain pending.
 
 ### Laboratory skill scaling audit
 

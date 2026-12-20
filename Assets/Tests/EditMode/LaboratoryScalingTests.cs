@@ -1,6 +1,9 @@
 #if UNITY_EDITOR && UNITY_INCLUDE_TESTS
+using System.Collections.Generic;
 using NUnit.Framework;
+using IdleDefenseSurvival.Core;
 using IdleDefenseSurvival.Data;
+using IdleDefenseSurvival.Items;
 using IdleDefenseSurvival.Laboratory;
 using Newtonsoft.Json;
 using UnityEngine;
@@ -27,6 +30,53 @@ namespace IdleDefenseSurvival.Tests
             Assert.That(recipe.GetDurationSeconds(2), Is.GreaterThan(recipe.GetDurationSeconds(1)));
         }
 
+        [TestCase(1d, 10800L)]
+        [TestCase(2d, 21600L)]
+        public void IncomeBasedUpgradeCost_UsesWaveIncomeAndConfiguredGameSpeed(
+            double gameSpeed,
+            long expectedCost)
+        {
+            long cost = LaboratoryCostCalculator.EstimateIncomeCost(
+                rewardPerWave: 20,
+                waveCycleSeconds: 40,
+                targetHours: 6,
+                gameSpeed: gameSpeed,
+                dailyReward: 0);
+
+            Assert.That(cost, Is.EqualTo(expectedCost));
+        }
+
+        [Test]
+        public void IncomeBasedUpgradeCost_UsesDailyRewardFloorWhenNoWaveIncomeIsRecorded()
+        {
+            long cost = LaboratoryCostCalculator.EstimateIncomeCost(
+                rewardPerWave: 0,
+                waveCycleSeconds: 40,
+                targetHours: 6,
+                gameSpeed: 1,
+                dailyReward: 10000);
+
+            Assert.That(cost, Is.EqualTo(2500));
+        }
+
+        [Test]
+        public void RecipeCurrencyCosts_NeverFallBelowIncomeEstimate()
+        {
+            var recipe = new LaboratoryRecipe
+            {
+                coinBase = 1000,
+                coinGrowth = 1.25f,
+                meatBase = 100,
+                meatGrowth = 1.25f
+            };
+
+            Assert.That(recipe.GetCoinCost(1, 10800), Is.EqualTo(10800));
+            Assert.That(recipe.GetMeatCost(1, 540), Is.EqualTo(540));
+            Assert.That(
+                recipe.GetCoinCost(2, 1),
+                Is.EqualTo(recipe.GetCoinCost(2)));
+        }
+
         [Test]
         public void ItemQuantity_UsesRecipeScalingAndNeverDropsBelowOne()
         {
@@ -43,6 +93,22 @@ namespace IdleDefenseSurvival.Tests
         }
 
         [Test]
+        public void ItemQuantity_UnlocksAtConfiguredLevelAndScalesFromUnlock()
+        {
+            var recipe = new LaboratoryRecipe();
+            var requirement = new LaboratoryItemRequirement
+            {
+                baseQuantity = 2,
+                growth = 1.5f,
+                requiredFromLevel = 5
+            };
+
+            Assert.That(recipe.GetItemQuantity(requirement, 4), Is.Zero);
+            Assert.That(recipe.GetItemQuantity(requirement, 5), Is.EqualTo(2));
+            Assert.That(recipe.GetItemQuantity(requirement, 6), Is.EqualTo(3));
+        }
+
+        [Test]
         public void SlotProgress_PercentageUsesRoundedNormalizedValue()
         {
             Assert.That(LabSlotUI.FormatProgressPercent(0f), Is.EqualTo("0%"));
@@ -50,35 +116,114 @@ namespace IdleDefenseSurvival.Tests
             Assert.That(LabSlotUI.FormatProgressPercent(1f), Is.EqualTo("100%"));
         }
 
-        [Test]
-        public void CatalogFilter_SemuaIncludesSkillsAndCards()
+        [TestCase(0L, "0d")]
+        [TestCase(-30L, "0d")]
+        [TestCase(60L, "01m")]
+        [TestCase(3600L, "01j")]
+        [TestCase(3605L, "01j 05d")]
+        [TestCase(86400L, "1 hari")]
+        [TestCase(90061L, "1 hari 01j 01m 01d")]
+        public void FormatDuration_OmitsZeroUnitsAndUsesTotalDays(long seconds, string expected)
         {
-            Assert.That(LaboratoryUIController.ShouldIncludeCatalogType(
-                true, LaboratoryTargetType.Skill, LaboratoryTargetType.Skill), Is.True);
-            Assert.That(LaboratoryUIController.ShouldIncludeCatalogType(
-                true, LaboratoryTargetType.Skill, LaboratoryTargetType.Card), Is.True);
+            Assert.That(LaboratoryUIController.FormatDuration(seconds), Is.EqualTo(expected));
         }
 
         [Test]
-        public void CatalogFilter_ExcludesUnselectedType()
+        public void SkillCategories_CoverEveryDefinedSkill()
         {
-            Assert.That(LaboratoryUIController.ShouldIncludeCatalogType(
-                false, LaboratoryTargetType.Skill, LaboratoryTargetType.Card), Is.False);
-            Assert.That(LaboratoryUIController.ShouldIncludeCatalogType(
-                false, LaboratoryTargetType.Card, LaboratoryTargetType.Skill), Is.False);
+            foreach (IdleDefenseSurvival.Stats.SkillType skill
+                in System.Enum.GetValues(typeof(IdleDefenseSurvival.Stats.SkillType)))
+            {
+                if (skill == IdleDefenseSurvival.Stats.SkillType.None)
+                    continue;
+
+                Assert.That(
+                    LaboratoryUIController.GetSkillCategory(skill),
+                    Is.Not.EqualTo(LaboratorySkillCategory.None),
+                    $"{skill} must belong to a Laboratory category.");
+            }
+        }
+
+        [Test]
+        public void SkillCategories_GroupOffenseDefenseAndEconomy()
+        {
+            Assert.That(LaboratoryUIController.GetSkillCategory(
+                IdleDefenseSurvival.Stats.SkillType.AttackDamage),
+                Is.EqualTo(LaboratorySkillCategory.Attack));
+            Assert.That(LaboratoryUIController.GetSkillCategory(
+                IdleDefenseSurvival.Stats.SkillType.HealthPoint),
+                Is.EqualTo(LaboratorySkillCategory.Defense));
+            Assert.That(LaboratoryUIController.GetSkillCategory(
+                IdleDefenseSurvival.Stats.SkillType.GoldGain),
+                Is.EqualTo(LaboratorySkillCategory.Economy));
+            Assert.That(LaboratoryUIController.GetSkillCategory(
+                IdleDefenseSurvival.Stats.SkillType.None),
+                Is.EqualTo(LaboratorySkillCategory.None));
+        }
+
+        [Test]
+        public void SkillCategoryIcons_AreAvailableAsResources()
+        {
+            Assert.That(Resources.Load<Sprite>("Art/Laboratory/LabSkill_Attack"), Is.Not.Null);
+            Assert.That(Resources.Load<Sprite>("Art/Laboratory/LabSkill_Defense"), Is.Not.Null);
+            Assert.That(Resources.Load<Sprite>("Art/Laboratory/LabSkill_Economy"), Is.Not.Null);
+        }
+
+        [Test]
+        public void SkillIcons_AreAvailableForEveryDefinedSkill()
+        {
+            var icons = new HashSet<Sprite>();
+            foreach (IdleDefenseSurvival.Stats.SkillType skill
+                in System.Enum.GetValues(typeof(IdleDefenseSurvival.Stats.SkillType)))
+            {
+                if (skill == IdleDefenseSurvival.Stats.SkillType.None)
+                    continue;
+
+                Sprite icon = LaboratoryResources.GetSkillIcon(skill);
+                Assert.That(
+                    icon,
+                    Is.Not.Null,
+                    $"{skill} must have an icon under Resources/Art/Laboratory/Skills.");
+                Assert.That(icons.Add(icon), Is.True, $"{skill} must not reuse another Skill's icon.");
+            }
         }
 
         [Test]
         public void DuplicateScenePanel_ShouldNotOwnLaboratoryPanel()
         {
-            Assert.That(LaboratoryUIController.ShouldOwnLaboratoryPanel(
-                false, false), Is.False);
-            Assert.That(LaboratoryUIController.ShouldOwnLaboratoryPanel(
-                false, true), Is.False);
-            Assert.That(LaboratoryUIController.ShouldOwnLaboratoryPanel(
-                true, false), Is.False);
-            Assert.That(LaboratoryUIController.ShouldOwnLaboratoryPanel(
-                true, true), Is.True);
+            var controllerObject = new GameObject("LaboratoryCanvas");
+            var duplicateControllerObject = new GameObject("DuplicateController");
+            var slotsObject = new GameObject("Slots");
+            var catalogObject = new GameObject("Catalog");
+            slotsObject.transform.SetParent(controllerObject.transform);
+            catalogObject.transform.SetParent(controllerObject.transform);
+
+            try
+            {
+                Assert.That(LaboratoryUIController.ShouldOwnLaboratoryPanel(
+                    controllerObject.transform, slotsObject.transform, catalogObject.transform),
+                    Is.True);
+                Assert.That(LaboratoryUIController.ShouldOwnLaboratoryPanel(
+                    duplicateControllerObject.transform, slotsObject.transform, catalogObject.transform),
+                    Is.False);
+            }
+            finally
+            {
+                Object.DestroyImmediate(controllerObject);
+                Object.DestroyImmediate(duplicateControllerObject);
+            }
+        }
+
+        [Test]
+        public void ClaimReadiness_RequiresResearchAndElapsedCompletionTime()
+        {
+            Assert.That(LaboratoryManager.IsClaimReady(null, 100), Is.False);
+            Assert.That(LaboratoryManager.IsClaimReady(
+                new LaboratoryResearchSaveData { endTimeTicks = 101 }, 100), Is.False);
+            Assert.That(LaboratoryManager.IsClaimReady(
+                new LaboratoryResearchSaveData { endTimeTicks = 100 }, 100), Is.True);
+            Assert.That(LaboratoryManager.IsClaimReady(
+                new LaboratoryResearchSaveData { endTimeTicks = 99 }, 100), Is.True);
         }
 
         [Test]
@@ -224,6 +369,75 @@ namespace IdleDefenseSurvival.Tests
 
             Assert.That(uniqueItemIds.Count, Is.GreaterThanOrEqualTo(15),
                 "Laboratory recipes must use a sufficiently varied material pool.");
+        }
+
+        [Test]
+        public void Recipes_ShouldUnlockMoreRegisteredMaterialsAtHigherLevels()
+        {
+            TextAsset recipesJson = Resources.Load<TextAsset>("Data/Laboratory/dataLaboratoryRecipes");
+            TextAsset mineralsJson = Resources.Load<TextAsset>("Data/Items/Material/dataMinerals");
+            TextAsset herbsJson = Resources.Load<TextAsset>("Data/Items/Material/dataHerbs");
+            Assert.That(recipesJson, Is.Not.Null);
+            Assert.That(mineralsJson, Is.Not.Null);
+            Assert.That(herbsJson, Is.Not.Null);
+
+            LaboratoryRecipeContainer container =
+                JsonConvert.DeserializeObject<LaboratoryRecipeContainer>(recipesJson.text);
+            var registeredItemIds = new System.Collections.Generic.HashSet<string>(
+                System.StringComparer.OrdinalIgnoreCase);
+            foreach (ItemData item in JsonConvert.DeserializeObject<System.Collections.Generic.List<ItemData>>(mineralsJson.text))
+                registeredItemIds.Add(item.Id);
+            foreach (ItemData item in JsonConvert.DeserializeObject<System.Collections.Generic.List<ItemData>>(herbsJson.text))
+                registeredItemIds.Add(item.Id);
+
+            var recipes = new System.Collections.Generic.List<LaboratoryRecipe>
+            {
+                container.defaultSkillRecipe,
+                container.defaultCardRecipe
+            };
+            recipes.AddRange(container.skillOverrides);
+            recipes.AddRange(container.cardOverrides);
+
+            foreach (LaboratoryRecipe recipe in recipes)
+            {
+                Assert.That(recipe, Is.Not.Null);
+                var recipeItemIds = new System.Collections.Generic.HashSet<string>(
+                    System.StringComparer.OrdinalIgnoreCase);
+
+                foreach (LaboratoryItemRequirement requirement in recipe.requiredItems)
+                {
+                    Assert.That(registeredItemIds.Contains(requirement.itemId), Is.True,
+                        $"{recipe.id} references unregistered material {requirement.itemId}.");
+                    Assert.That(recipeItemIds.Add(requirement.itemId), Is.True,
+                        $"{recipe.id} contains duplicate material {requirement.itemId}.");
+                    Assert.That(requirement.requiredFromLevel, Is.InRange(1, recipe.maxLabLevel),
+                        $"{recipe.id} has a material unlock outside its level range.");
+                }
+
+                int CountAtLevel(int level) => recipe.requiredItems.FindAll(
+                    requirement => recipe.GetItemQuantity(requirement, level) > 0).Count;
+
+                int previousCount = 0;
+                for (int level = 1; level <= recipe.maxLabLevel; level++)
+                {
+                    int count = CountAtLevel(level);
+                    Assert.That(count, Is.GreaterThanOrEqualTo(previousCount),
+                        $"{recipe.id} removes materials as its level increases.");
+                    previousCount = count;
+                }
+
+                Assert.That(CountAtLevel(1), Is.LessThan(CountAtLevel(5)),
+                    $"{recipe.id} should add materials at level 5.");
+                Assert.That(CountAtLevel(5), Is.LessThan(CountAtLevel(10)),
+                    $"{recipe.id} should add materials at level 10.");
+                if (recipe.maxLabLevel >= 15)
+                {
+                    Assert.That(CountAtLevel(10), Is.LessThan(CountAtLevel(15)),
+                        $"{recipe.id} should add materials at level 15.");
+                    Assert.That(CountAtLevel(15), Is.LessThan(CountAtLevel(20)),
+                        $"{recipe.id} should add materials at level 20.");
+                }
+            }
         }
     }
 }

@@ -2,7 +2,7 @@
 
 **Purpose:** Master index for all gameplay/system design specifications.
 
-**Last Updated:** 2026-10-01
+**Last Updated:** 2026-12-20
 
 ---
 
@@ -94,7 +94,7 @@ Before modifying ANY game system:
 
 | Domain | File | Scope |
 |--------|------|-------|
-| **Save Manager** | [SaveManager_Design.md](./SaveManager_Design.md) | Schema, versioning (v1-v4), migration |
+| **Save Manager** | [SaveManager_Design.md](./SaveManager_Design.md) | Writes v1; additive save compatibility v1-v9; missing-field defaults; unsupported versions blocked |
 | **Scene Persistence** | [ScenePersistence_Design.md](./ScenePersistence_Design.md) | 6 scenes, DontDestroyOnLoad rules |
 | **UI Architecture** | [UI_Design.md](./UI_Design.md) | View responsibilities, forbidden ownership |
 

@@ -6,7 +6,6 @@ namespace IdleDefenseSurvival.Data
 {
     /// <summary>
     /// Event System save data.
-    /// Added in save version 7.
     /// </summary>
     [Serializable]
     public class EventSaveData

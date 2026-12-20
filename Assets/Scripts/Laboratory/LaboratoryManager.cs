@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Newtonsoft.Json;
 using UnityEngine;
 using IdleDefenseSurvival.Card;
 using IdleDefenseSurvival.Card.Behavior;
+using IdleDefenseSurvival.Controller;
 using IdleDefenseSurvival.Core;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Economy;
@@ -22,7 +24,13 @@ namespace IdleDefenseSurvival.Laboratory
         private static readonly long[] SlotGemCosts = new long[] { 0, 50, 150, 300, 500 };
 
         private LaboratorySaveData _saveData = new();
+        private readonly DailyRewardProvider _dailyRewardProvider = new();
         private LaboratoryRecipeContainer _recipes;
+        private bool _claimInProgress;
+        private bool _fallbackWaveCycleResolved;
+        private bool _waveCycleErrorLogged;
+        private double _fallbackWaveCycleSeconds;
+        private string _waveCycleLoadError;
 
         public int UnlockedSlots => Mathf.Clamp(_saveData?.unlockedSlots ?? 1, 1, MaxSlots);
         public event Action StateChanged;
@@ -151,30 +159,74 @@ namespace IdleDefenseSurvival.Laboratory
 
         public bool ClaimResearch(int slotIndex)
         {
-            LaboratoryResearchSaveData research = GetResearch(slotIndex);
-            if (research == null || research.endTimeTicks > DateTime.UtcNow.Ticks)
-                return false;
-
-            if (research.targetType == LaboratoryTargetType.Skill)
+            if (_claimInProgress) return false;
+            _claimInProgress = true;
+            try
             {
-                int current = GetSkillLevel(research.targetId);
-                int next = Math.Min(current + 1, GetRecipe(LaboratoryTargetType.Skill, research.targetId).maxLabLevel);
-                _saveData.skillLevels[research.targetId] = next;
-            }
-            else
-            {
-                int current = GetCardLevel(research.targetId);
-                int next = Math.Min(current + 1, GetRecipe(LaboratoryTargetType.Card, research.targetId).maxLabLevel);
-                _saveData.cardLevels[research.targetId] = next;
-                ApplyCardLevel(research.targetId, current, next);
-            }
+                LaboratoryResearchSaveData research = GetResearch(slotIndex);
+                if (!IsClaimReady(research, DateTime.UtcNow.Ticks))
+                    return false;
 
-            _saveData.research.Remove(research);
-            ApplyLoadedModifiers();
-            SaveManager.Instance?.MarkLaboratoryDirty();
-            SaveManager.Instance?.SaveAll();
-            NotifyLaboratoryUpdated();
-            return true;
+                if (research.targetType == LaboratoryTargetType.Skill)
+                {
+                    int current = GetSkillLevel(research.targetId);
+                    int next = Math.Min(current + 1, GetRecipe(LaboratoryTargetType.Skill, research.targetId).maxLabLevel);
+                    _saveData.skillLevels[research.targetId] = next;
+                    ApplySkillModifier(research.targetId, next);
+                }
+                else
+                {
+                    int current = GetCardLevel(research.targetId);
+                    int next = Math.Min(current + 1, GetRecipe(LaboratoryTargetType.Card, research.targetId).maxLabLevel);
+                    _saveData.cardLevels[research.targetId] = next;
+                    ApplyCardLevel(research.targetId, current, next);
+                }
+
+                _saveData.research.Remove(research);
+                SaveManager.Instance?.MarkLaboratoryDirty();
+                SaveManager.Instance?.SaveAll();
+                NotifyLaboratoryUpdated();
+                return true;
+            }
+            finally
+            {
+                _claimInProgress = false;
+            }
+        }
+
+        public static bool IsClaimReady(
+            LaboratoryResearchSaveData research,
+            long utcTicks)
+        {
+            return research != null && research.endTimeTicks <= utcTicks;
+        }
+
+        private void ApplySkillModifier(string skillId, int level)
+        {
+            ModifierManager.Instance?.UpdateModifier(CreateSkillModifier(skillId, level));
+        }
+
+        private StatModifier CreateSkillModifier(string skillId, int level)
+        {
+            if (level <= 0
+                || !Enum.TryParse(skillId, true, out SkillType skill)
+                || skill == SkillType.None)
+                return null;
+
+            LaboratoryRecipe recipe = GetRecipe(LaboratoryTargetType.Skill, skillId);
+            return new StatModifier
+            {
+                Id = $"Laboratory_{skill}",
+                Source = ModifierSource.Laboratory,
+                Stat = skill,
+                Mode = recipe.percentBonusPerLevel != 0
+                    ? ModifierMode.Percent
+                    : ModifierMode.Flat,
+                Value = recipe.percentBonusPerLevel != 0
+                    ? recipe.percentBonusPerLevel * level
+                    : recipe.flatBonusPerLevel * level,
+                Permanent = true
+            };
         }
 
         public LaboratoryRecipe GetRecipe(LaboratoryTargetType type, string targetId)
@@ -221,6 +273,106 @@ namespace IdleDefenseSurvival.Laboratory
             return _saveData.cardLevels.TryGetValue(cardId, out int level) ? level : 0;
         }
 
+        public bool TryGetUpgradeCosts(
+            LaboratoryRecipe recipe,
+            int targetLevel,
+            out long goldCost,
+            out long meatCost)
+        {
+            goldCost = 0;
+            meatCost = 0;
+            if (recipe == null || targetLevel < 1)
+                return false;
+
+            double targetHours = _recipes?.targetUpgradeIncomeHours ?? 0d;
+            if (targetHours <= 0 || double.IsNaN(targetHours) || double.IsInfinity(targetHours))
+            {
+                Debug.LogError("[Laboratory] targetUpgradeIncomeHours must be a positive finite value.");
+                return false;
+            }
+
+            if (!TryGetWaveCycleSeconds(out double waveCycleSeconds))
+                return false;
+
+            double gameSpeed = GameSpeedController.GetCurrentSpeed();
+            if (gameSpeed <= 0 || double.IsNaN(gameSpeed) || double.IsInfinity(gameSpeed))
+            {
+                Debug.LogError("[Laboratory] Current game speed must be a positive finite value to calculate research costs.");
+                return false;
+            }
+
+            SaveManager saveManager = SaveManager.Instance;
+            long goldIncomeCost = LaboratoryCostCalculator.EstimateIncomeCost(
+                saveManager?.GetHighestGoldEarned() ?? 0L,
+                waveCycleSeconds,
+                targetHours,
+                gameSpeed,
+                _dailyRewardProvider.GetReward(0).Amount);
+            long meatIncomeCost = LaboratoryCostCalculator.EstimateIncomeCost(
+                saveManager?.GetHighestMeatEarned() ?? 0L,
+                waveCycleSeconds,
+                targetHours,
+                gameSpeed,
+                _dailyRewardProvider.GetReward(2).Amount);
+
+            goldCost = recipe.GetCoinCost(targetLevel, goldIncomeCost);
+            meatCost = recipe.GetMeatCost(targetLevel, meatIncomeCost);
+            return true;
+        }
+
+        private bool TryGetWaveCycleSeconds(out double waveCycleSeconds)
+        {
+            WaveManager waveManager = WaveManager.Instance;
+            if (waveManager != null)
+            {
+                double currentCycle = waveManager.CurrentWaveDuration + waveManager.CurrentInterWaveDuration;
+                if (currentCycle > 0 && !double.IsNaN(currentCycle) && !double.IsInfinity(currentCycle))
+                {
+                    waveCycleSeconds = currentCycle;
+                    return true;
+                }
+            }
+
+            if (!_fallbackWaveCycleResolved)
+            {
+                _fallbackWaveCycleResolved = true;
+                TextAsset json = Resources.Load<TextAsset>("Data/dataWave");
+                if (json == null)
+                {
+                    _waveCycleLoadError = "Resources/Data/dataWave.json was not found.";
+                }
+                else
+                {
+                    try
+                    {
+                        WaveData data = JsonConvert.DeserializeObject<WaveData>(json.text);
+                        double configuredCycle = data?.waves == null
+                            ? 0
+                            : data.waves.waveDuration + data.waves.interWaveDuration;
+                        if (configuredCycle > 0 && !double.IsNaN(configuredCycle) && !double.IsInfinity(configuredCycle))
+                            _fallbackWaveCycleSeconds = configuredCycle;
+                        else
+                            _waveCycleLoadError = "Resources/Data/dataWave.json has invalid wave durations.";
+                    }
+                    catch (JsonException exception)
+                    {
+                        _waveCycleLoadError = $"Resources/Data/dataWave.json could not be parsed: {exception.Message}";
+                    }
+                }
+            }
+
+            waveCycleSeconds = _fallbackWaveCycleSeconds;
+            if (waveCycleSeconds > 0)
+                return true;
+
+            if (!_waveCycleErrorLogged)
+            {
+                Debug.LogError($"[Laboratory] Cannot calculate income-scaled costs. {_waveCycleLoadError}");
+                _waveCycleErrorLogged = true;
+            }
+            return false;
+        }
+
         public bool TryStartResearch(int slotIndex, LaboratoryTargetType type, string targetId)
         {
             if (!IsSlotUnlocked(slotIndex) || GetResearch(slotIndex) != null)
@@ -239,10 +391,12 @@ namespace IdleDefenseSurvival.Laboratory
 
             List<(string itemId, int quantity)> items = recipe.requiredItems
                 ?.Where(r => r != null && !string.IsNullOrWhiteSpace(r.itemId))
-                .Select(r => (r.itemId, recipe.GetItemQuantity(r, targetLevel)))
+                .Select(r => (itemId: r.itemId, quantity: recipe.GetItemQuantity(r, targetLevel)))
+                .Where(item => item.quantity > 0)
                 .ToList() ?? new List<(string itemId, int quantity)>();
 
-            if (!HasAllCosts(recipe, items, targetLevel))
+            if (!TryGetUpgradeCosts(recipe, targetLevel, out long coinCost, out long meatCost)
+                || !HasAllCosts(items, coinCost, meatCost))
                 return false;
 
             bool success = SaveManager.Instance?.TryExecuteAtomicSaveTransaction(() =>
@@ -251,8 +405,6 @@ namespace IdleDefenseSurvival.Laboratory
                 InventoryService inventory = InventoryService.Instance;
                 if (economy == null || inventory == null) return false;
 
-                long coinCost = recipe.GetCoinCost(targetLevel);
-                long meatCost = recipe.GetMeatCost(targetLevel);
                 if (!economy.TrySpendCurrency(CurrencyType.Gold, coinCost, "Laboratory Upgrade"))
                     return false;
                 if (!economy.TrySpendCurrency(CurrencyType.Meat, meatCost, "Laboratory Upgrade"))
@@ -295,13 +447,16 @@ namespace IdleDefenseSurvival.Laboratory
             return success;
         }
 
-        private bool HasAllCosts(LaboratoryRecipe recipe, List<(string itemId, int quantity)> items, int targetLevel)
+        private bool HasAllCosts(
+            List<(string itemId, int quantity)> items,
+            long coinCost,
+            long meatCost)
         {
             EconomyManager economy = EconomyManager.Instance;
             InventoryService inventory = InventoryService.Instance;
             if (economy == null || inventory == null) return false;
-            if (!economy.HasEnoughCurrency(CurrencyType.Gold, recipe.GetCoinCost(targetLevel))) return false;
-            if (!economy.HasEnoughCurrency(CurrencyType.Meat, recipe.GetMeatCost(targetLevel))) return false;
+            if (!economy.HasEnoughCurrency(CurrencyType.Gold, coinCost)) return false;
+            if (!economy.HasEnoughCurrency(CurrencyType.Meat, meatCost)) return false;
             foreach ((string itemId, int quantity) in items)
                 if (!inventory.HasItem(itemId, quantity)) return false;
             return true;
@@ -327,7 +482,7 @@ namespace IdleDefenseSurvival.Laboratory
             OwnedCardData owned = CardInventory.Instance?.GetOwnedCard(cardId);
             int baseLevel = owned?.Level ?? 1;
             runtime.UpgradeCard(cardId, baseLevel + oldLabLevel, baseLevel + newLabLevel);
-            CardModifierService.Refresh();
+            CardModifierService.NotifyRuntimeChanged();
         }
 
         private void ApplyLoadedModifiers()
@@ -337,22 +492,9 @@ namespace IdleDefenseSurvival.Laboratory
             modifierManager.RemoveSource(ModifierSource.Laboratory);
             foreach ((string skillId, int level) in _saveData.skillLevels)
             {
-                if (!Enum.TryParse(skillId, true, out SkillType skill) || skill == SkillType.None) continue;
-                LaboratoryRecipe recipe = GetRecipe(LaboratoryTargetType.Skill, skillId);
-                if (level <= 0) continue;
-                modifierManager.AddModifier(new StatModifier
-                {
-                    Id = $"Laboratory_{skill}",
-                    Source = ModifierSource.Laboratory,
-                    Stat = skill,
-                    Mode = recipe.percentBonusPerLevel != 0
-                        ? ModifierMode.Percent
-                        : ModifierMode.Flat,
-                    Value = recipe.percentBonusPerLevel != 0
-                        ? recipe.percentBonusPerLevel * level
-                        : recipe.flatBonusPerLevel * level,
-                    Permanent = true
-                });
+                StatModifier modifier = CreateSkillModifier(skillId, level);
+                if (modifier != null)
+                    modifierManager.AddModifier(modifier);
             }
             PlayerStatsManager.Instance?.RefreshStats();
         }

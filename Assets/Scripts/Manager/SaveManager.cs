@@ -16,7 +16,6 @@ using IdleDefenseSurvival.Save;
 using IdleDefenseSurvival.Core.Interfaces;
 using IdleDefenseSurvival.Mission;
 using System.Linq;
-using IdleDefenseSurvival.Stats;
 using IdleDefenseSurvival.SkillTree;
 using IdleDefenseSurvival.Laboratory;
 // ponytail: CraftTransactionJournal removed; re-add when journal feature returns.
@@ -369,15 +368,14 @@ namespace IdleDefenseSurvival.Manager
                         "Save contains legacy SaveData.inventory entries, but no lossless migration to inventoryData is defined.");
                 }
 
-                int loadedVersion = saveData.version;
-                UpgradeSave(saveData);
+                NormalizeSaveDefaults(saveData);
                 bool legacyEquipmentNormalized = ValidateDomainSaveData(saveData);
 
                 // Only allow writes after the complete payload has passed version and
-                // inventory/equipment validation. Persist version migrations atomically.
+                // inventory/equipment validation.
                 _saveWritesBlocked = false;
                 _saveWritesBlockedReason = null;
-                if (saveData.version != loadedVersion || legacyEquipmentNormalized)
+                if (legacyEquipmentNormalized)
                     PersistDurably(saveData);
 
                 ApplyAllData(saveData);
@@ -414,17 +412,10 @@ namespace IdleDefenseSurvival.Manager
             OnSaveLoaded?.Invoke();
         }
 
-        /// <summary>
-        /// Migrate old save files to the current version and repair missing fields.
-        /// New fields are filled with defaults; existing data is never touched.
-        /// </summary>
-        private void UpgradeSave(SaveData data)
+        private void NormalizeSaveDefaults(SaveData data)
         {
             if (data == null) return;
-            if (data.version < 1 || data.version > GameConstants.CURRENT_SAVE_VERSION)
-                throw new SaveLoadBlockedException($"Unsupported save version {data.version}.");
 
-            // Repair missing fields for any version
             data.account ??= new AccountData();
             data.currency ??= new CurrencyData();
             data.spending ??= new SpendingData();
@@ -435,34 +426,37 @@ namespace IdleDefenseSurvival.Manager
             data.dailyReward ??= new DailyRewardSaveData();
             data.cardInventory ??= new CardInventoryData();
             data.inventory ??= new Dictionary<string, long>();
+            data.inventoryData ??= InventorySaveData.CreateEmpty();
+            data.equipmentData ??= EquipmentSaveData.CreateEmpty();
+            data.craftQueue ??= new();
+            data.skillTreeBonus ??= new SkillTreeBonusData();
             data.missions ??= new List<MissionInstance>();
             data.pets ??= new List<Pet.PetSaveEntry>();
             data.laboratoryData ??= new LaboratorySaveData();
+            data.eventData ??= new EventSaveData();
 
-            // v8 -> v9: Laboratory persistence added.
-            if (data.version < 9)
-            {
-                data.laboratoryData = new LaboratorySaveData();
-                data.version = 9;
-            }
-
-            // v6 → v7 migration: Event System added
-            if (data.version < 7)
-            {
-                data.eventData ??= new EventSaveData();
-                data.version = 7;
-            }
-
-            // v7 -> v8: incident deduplication state. Old event saves begin with an
-            // empty set; existing event progress and identifiers remain untouched.
-            if (data.version < 8)
-            {
-                data.eventData ??= new EventSaveData();
-                data.eventData.triggeredIncidents ??= new HashSet<string>();
-                data.version = 8;
-            }
-
-            data.version = GameConstants.CURRENT_SAVE_VERSION;
+            data.gameState.totalEnemiesKilled ??= new();
+            data.waveProgress.Tiers ??= new();
+            data.cardInventory.ownedCards ??= new();
+            data.cardInventory.equippedCards ??= new();
+            data.inventoryData.Items ??= Array.Empty<InventoryItemData>();
+            data.inventoryData.SocketedGems ??= Array.Empty<GemInstanceData>();
+            data.equipmentData.EquippedItems ??= Array.Empty<EquipmentInstanceIdData>();
+            data.equipmentData.UnlockedSlots ??= Array.Empty<UnlockedSlotData>();
+            data.craftQueue.Jobs ??= new();
+            data.skillTreeBonus.allocatedSkills ??= new();
+            data.skillTreeBonus.pendingChoices ??= new();
+            data.skillTreeBonus.selectedChoices ??= new();
+            data.laboratoryData.skillLevels ??= new();
+            data.laboratoryData.cardLevels ??= new();
+            data.laboratoryData.research ??= new();
+            data.eventData.objectiveProgress ??= new();
+            data.eventData.objectiveClaimed ??= new();
+            data.eventData.choiceHistory ??= new();
+            data.eventData.shopPurchases ??= new();
+            data.eventData.codexEntries ??= new();
+            data.eventData.triggeredIncidents ??= new HashSet<string>();
+            data.eventData.completedEventIds ??= new();
         }
 
         private static bool ValidateDomainSaveData(SaveData data)
@@ -835,10 +829,17 @@ namespace IdleDefenseSurvival.Manager
                     "Save version is missing or invalid; refusing to treat it as a fresh/corrupt save.");
             }
 
-            if (fileVersion < 1 || fileVersion > GameConstants.CURRENT_SAVE_VERSION)
+            if (!IsSupportedSaveVersion(fileVersion))
             {
                 throw new SaveLoadBlockedException(
-                    $"Save version {fileVersion} is outside the supported range 1-{GameConstants.CURRENT_SAVE_VERSION}.");
+                    $"Save version {fileVersion} is unsupported; supported versions are "
+                    + $"{GameConstants.MIN_SUPPORTED_SAVE_VERSION} through {GameConstants.MAX_SUPPORTED_SAVE_VERSION}.");
+            }
+
+            if (fileVersion < 5 && HasLegacyPetSlotData(saveObject))
+            {
+                throw new SaveLoadBlockedException(
+                    "Save contains legacy per-pet unlockedSlots data; no lossless conversion is defined.");
             }
 
             try
@@ -850,32 +851,13 @@ namespace IdleDefenseSurvival.Manager
                         Converters = { new CustomDataConverter() }
                     });
                 if (save == null) return null;
-                save.version = fileVersion;
-
-                // v4->v5 migration: petUnlockedSlots moved from per-pet to AccountData.maxPet
-                if (save.version < 5)
+                save.version = GameConstants.CURRENT_SAVE_VERSION;
+                if (fileVersion != GameConstants.CURRENT_SAVE_VERSION)
                 {
-                    if (save.account == null) save.account = new AccountData();
-
-                    if (save.pets != null && save.pets.Count > 0)
-                    {
-                        // Extract from first pet entry (all had same value in v4)
-                        var firstPet = save.pets[0];
-                        var petType = firstPet.GetType();
-                        var unlockedSlotsField = petType.GetField("unlockedSlots");
-                        if (unlockedSlotsField != null)
-                        {
-                            var value = unlockedSlotsField.GetValue(firstPet);
-                            save.account.maxPet = value != null ? (int)value : GameConstants.PET_START_SLOT;
-                        }
-                        else
-                            save.account.maxPet = GameConstants.PET_START_SLOT;
-                    }
-                    else
-                        save.account.maxPet = GameConstants.PET_START_SLOT;
+                    Debug.Log(
+                        $"[SaveManager] Loading compatible save version {fileVersion}; missing fields use current defaults. "
+                        + $"The next save will use version {GameConstants.CURRENT_SAVE_VERSION}.");
                 }
-
-                // MigrateEquipmentSecondAttributes(save);
 
                 return save;
             }
@@ -886,30 +868,23 @@ namespace IdleDefenseSurvival.Manager
             }
         }
 
-        private void MigrateEquipmentSecondAttributes(SaveData data)
+        public static bool IsSupportedSaveVersion(int version)
         {
-            if (data?.inventoryData?.Items == null) return;
+            return version >= GameConstants.MIN_SUPPORTED_SAVE_VERSION
+                && version <= GameConstants.MAX_SUPPORTED_SAVE_VERSION;
+        }
 
-            var loader = AttributeStatLoader.Instance;
-            if (loader == null) return;
+        private static bool HasLegacyPetSlotData(JObject saveObject)
+        {
+            if (saveObject["pets"] is not JArray pets) return false;
 
-            foreach (var item in data.inventoryData.Items)
+            foreach (var pet in pets)
             {
-                if (item.EquipmentType == null) continue;
-                if (item.AttributeData?.SecondAttribute == null) continue;
-
-                foreach (var attr in item.AttributeData.SecondAttribute)
-                {
-                    var stat = (SecondaryStat)(int)attr.Attribute;
-                    if (stat == SecondaryStat.None) continue;
-
-                    var meta = SecondaryStatRegistry.Get(stat);
-                    var prog = loader.GetSecondaryProgression(stat);
-
-                    // Correct formula: templateBase + Level * ValuePerLevel
-                    attr.BaseValue = meta.BaseValue + prog.ValuePerLevel * (item.Level ?? 1);
-                }
+                if (pet is JObject petData && petData.Property("unlockedSlots") != null)
+                    return true;
             }
+
+            return false;
         }
 
         // -------------------------------------------------------------------

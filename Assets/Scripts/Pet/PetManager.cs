@@ -767,7 +767,7 @@ namespace IdleDefenseSurvival.Pet
         public long experience;
         public int evolutionStage;
         public bool isEquipped;
-        public float currentStamina = -1f; // -1 = unset (v4 backward compat)
+        public float currentStamina = -1f; // -1 = unset
     }
 
 }

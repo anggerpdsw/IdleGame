@@ -243,8 +243,8 @@ namespace IdleDefenseSurvival.Equipment
     public class EquipmentSaveData
     {
         // Slot -> InstanceId mapping (single source of truth)
-        public EquipmentInstanceIdData[] EquippedItems;
-        public UnlockedSlotData[] UnlockedSlots;
+        public EquipmentInstanceIdData[] EquippedItems = Array.Empty<EquipmentInstanceIdData>();
+        public UnlockedSlotData[] UnlockedSlots = Array.Empty<UnlockedSlotData>();
         public long LastModifiedTimestamp;
 
         public static EquipmentSaveData CreateEmpty() => new()

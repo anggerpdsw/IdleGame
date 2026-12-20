@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.EventSystems;
-using UnityEngine.InputSystem.UI;
 using IdleDefenseSurvival.Card;
 using IdleDefenseSurvival.Core;
 using IdleDefenseSurvival.Data;
@@ -16,6 +14,14 @@ using IdleDefenseSurvival.Stats;
 
 namespace IdleDefenseSurvival.Laboratory
 {
+    public enum LaboratorySkillCategory
+    {
+        None,
+        Attack,
+        Defense,
+        Economy
+    }
+
     public class LaboratoryUIController : MonoBehaviour
     {
         [SerializeField] private Button _backButton;
@@ -25,8 +31,9 @@ namespace IdleDefenseSurvival.Laboratory
         [SerializeField] private RectTransform _catalogContent;
         [SerializeField] private LabCatalogItemUI _labItemCardPrefab;
 
-        [SerializeField] private Button _filterAllButton;
-        [SerializeField] private Button _filterSkillButton;
+        [SerializeField] private Button _filterAttackButton;
+        [SerializeField] private Button _filterDefenseButton;
+        [SerializeField] private Button _filterEconomyButton;
         [SerializeField] private Button _filterCardButton;
         [SerializeField] private Image _selectedSkillIcon;
         [SerializeField] private TextMeshProUGUI _selectedSkillNameText;
@@ -42,8 +49,9 @@ namespace IdleDefenseSurvival.Laboratory
 
         private readonly List<LabSlotUI> _slotViews = new();
         private readonly List<LabCatalogItemUI> _catalogViews = new();
+        private readonly Dictionary<SkillType, Sprite> _skillIcons = new();
         private LaboratoryTargetType _filter = LaboratoryTargetType.Skill;
-        private bool _showAllFilter;
+        private LaboratorySkillCategory _skillCategory = LaboratorySkillCategory.Attack;
         private bool _isRefreshingCatalog;
         private bool _isRefreshingAll;
         private bool _isActionPending;
@@ -52,27 +60,8 @@ namespace IdleDefenseSurvival.Laboratory
         private string _selectedTargetId;
         private float _countdownTimer;
 
-        private static void EnsureInputSystemEventSystem()
+        private static void DisableDuplicateAudioListeners()
         {
-            EventSystem[] eventSystems =
-                FindObjectsByType<EventSystem>(FindObjectsSortMode.None);
-
-            if (eventSystems.Length > 0)
-            {
-                EventSystem eventSystem = eventSystems[0];
-                for (int i = 1; i < eventSystems.Length; i++)
-                {
-                    if (eventSystems[i] != null)
-                        Destroy(eventSystems[i].gameObject);
-                }
-
-                if (                    eventSystem.TryGetComponent<StandaloneInputModule>(out var legacyModule))
-                    Destroy(legacyModule);
-
-                if (eventSystem.GetComponent<InputSystemUIInputModule>() == null)
-                    eventSystem.gameObject.AddComponent<InputSystemUIInputModule>();
-            }
-
             AudioListener[] listeners =
                 FindObjectsByType<AudioListener>(FindObjectsSortMode.None);
             for (int i = 1; i < listeners.Length; i++)
@@ -84,68 +73,48 @@ namespace IdleDefenseSurvival.Laboratory
 
         private void Awake()
         {
-            ResolveGeneratedReferences();
             if (!HasSceneHierarchy())
             {
                 enabled = false;
                 return;
             }
-            EnsureInputSystemEventSystem();
-            ApplyLaboratoryVisualTheme();
+            DisableDuplicateAudioListeners();
             EnsureSlotViews();
+            if (_filterAttackButton == null
+                || _filterDefenseButton == null
+                || _filterEconomyButton == null
+                || _filterCardButton == null)
+            {
+                Debug.LogError("[LaboratoryUI] One or more Laboratory filter buttons are missing from the scene.", this);
+            }
             if (_backButton != null) _backButton.onClick.AddListener(OnBackClicked);
-            if (_filterAllButton != null)
-                _filterAllButton.onClick.AddListener(() => RefreshCatalogAll());
-            if (_filterSkillButton != null)
-                _filterSkillButton.onClick.AddListener(() =>
-                {
-                    if (!_showAllFilter && _filter == LaboratoryTargetType.Skill)
-                        return;
-                    _showAllFilter = false;
-                    RefreshCatalog(LaboratoryTargetType.Skill);
-                });
+            if (_filterAttackButton != null)
+                _filterAttackButton.onClick.AddListener(OnAttackFilterClicked);
+            if (_filterDefenseButton != null)
+                _filterDefenseButton.onClick.AddListener(OnDefenseFilterClicked);
+            if (_filterEconomyButton != null)
+                _filterEconomyButton.onClick.AddListener(OnEconomyFilterClicked);
             if (_filterCardButton != null)
-                _filterCardButton.onClick.AddListener(() =>
-                {
-                    if (!_showAllFilter && _filter == LaboratoryTargetType.Card)
-                        return;
-                    _showAllFilter = false;
-                    RefreshCatalog(LaboratoryTargetType.Card);
-                });
+                _filterCardButton.onClick.AddListener(OnCardFilterClicked);
             if (_upgradeButton != null)
                 _upgradeButton.onClick.AddListener(OnUpgradeClicked);
         }
 
         private bool HasSceneHierarchy()
         {
-            return _leftSlotsSection != null && _catalogContent != null;
+            return ShouldOwnLaboratoryPanel(transform, _leftSlotsSection, _catalogContent);
         }
 
         public static bool ShouldOwnLaboratoryPanel(
-            bool hasSlotsSection,
-            bool hasCatalogContent)
+            Transform controller,
+            Transform slotsSection,
+            Transform catalogContent)
         {
-            return hasSlotsSection && hasCatalogContent;
-        }
-
-        private void ResolveGeneratedReferences()
-        {
-            if (_leftSlotsSection == null) _leftSlotsSection = transform.Find("MainContentContainer/Left_SlotsSection");
-            if (_catalogContent == null)
-                _catalogContent = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection/CatalogScrollView/Viewport/Content") as RectTransform;
-            if (_filterAllButton == null) _filterAllButton = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection/FilterTabGroup/Semua")?.GetComponent<Button>();
-            if (_filterSkillButton == null) _filterSkillButton = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection/FilterTabGroup/Skill")?.GetComponent<Button>();
-            if (_filterCardButton == null) _filterCardButton = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection/FilterTabGroup/Kartu")?.GetComponent<Button>();
-            if (_selectedSkillIcon == null) _selectedSkillIcon = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/HeaderInfo/SelectedSkillIcon")?.GetComponent<Image>();
-            if (_selectedSkillNameText == null) _selectedSkillNameText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/HeaderInfo/SelectedSkillNameText")?.GetComponent<TextMeshProUGUI>();
-            if (_levelComparisonText == null) _levelComparisonText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/HeaderInfo/LevelComparisonText")?.GetComponent<TextMeshProUGUI>();
-            if (_effectBonusPreviewText == null) _effectBonusPreviewText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/HeaderInfo/EffectBonusPreviewText")?.GetComponent<TextMeshProUGUI>();
-            if (_durationInfoText == null) _durationInfoText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/RequirementsContainer/DurationInfoText")?.GetComponent<TextMeshProUGUI>();
-            if (_coinCostText == null) _coinCostText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/RequirementsContainer/CostListHorizontalGroup/CoinCostSlot/QuantityText")?.GetComponent<TextMeshProUGUI>();
-            if (_meatCostText == null) _meatCostText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/RequirementsContainer/CostListHorizontalGroup/MeatCostSlot/QuantityText")?.GetComponent<TextMeshProUGUI>();
-            if (_dynamicMaterialContainer == null) _dynamicMaterialContainer = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/RequirementsContainer/CostListHorizontalGroup/DynamicMaterialContainer");
-            if (_upgradeButton == null) _upgradeButton = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/ActionFooter/UpgradeButton")?.GetComponent<Button>();
-            if (_warningStatusText == null) _warningStatusText = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/ActionFooter/WarningStatusText")?.GetComponent<TextMeshProUGUI>();
+            return controller != null
+                && slotsSection != null
+                && catalogContent != null
+                && slotsSection.IsChildOf(controller)
+                && catalogContent.IsChildOf(controller);
         }
 
         private void OnEnable()
@@ -183,6 +152,10 @@ namespace IdleDefenseSurvival.Laboratory
         private void OnDestroy()
         {
             if (_backButton != null) _backButton.onClick.RemoveListener(OnBackClicked);
+            if (_filterAttackButton != null) _filterAttackButton.onClick.RemoveListener(OnAttackFilterClicked);
+            if (_filterDefenseButton != null) _filterDefenseButton.onClick.RemoveListener(OnDefenseFilterClicked);
+            if (_filterEconomyButton != null) _filterEconomyButton.onClick.RemoveListener(OnEconomyFilterClicked);
+            if (_filterCardButton != null) _filterCardButton.onClick.RemoveListener(OnCardFilterClicked);
         }
 
         private void Update()
@@ -260,6 +233,7 @@ namespace IdleDefenseSurvival.Laboratory
                     else if (Enum.TryParse(research.targetId, true, out SkillType skill))
                     {
                         targetName = skill.GetSkillDisplayName();
+                        icon = GetSkillIcon(skill);
                     }
                     current = Math.Max(0, research.targetLevel - 1);
                     target = research.targetLevel;
@@ -323,14 +297,16 @@ namespace IdleDefenseSurvival.Laboratory
             LaboratoryTargetType filter)
         {
             System.Text.StringBuilder signature =
-                new System.Text.StringBuilder(2048);
-            signature.Append(_showAllFilter ? "A|" : $"{filter}|");
+                new(2048);
+            signature.Append(filter == LaboratoryTargetType.Skill
+                ? $"Skill:{_skillCategory}|"
+                : "Card|");
 
-            if (ShouldIncludeCatalogType(_showAllFilter, filter, LaboratoryTargetType.Skill))
+            if (filter == LaboratoryTargetType.Skill)
             {
                 foreach (SkillType skill in Enum.GetValues(typeof(SkillType)))
                 {
-                    if (skill == SkillType.None) continue;
+                    if (GetSkillCategory(skill) != _skillCategory) continue;
                     string id = skill.ToString();
                     signature.Append(id)
                         .Append(':')
@@ -342,7 +318,7 @@ namespace IdleDefenseSurvival.Laboratory
                 }
             }
 
-            if (ShouldIncludeCatalogType(_showAllFilter, filter, LaboratoryTargetType.Card)
+            if (filter == LaboratoryTargetType.Card
                 && CardInventory.Instance != null)
             {
                 foreach (var owned in CardInventory.Instance.AllOwned)
@@ -385,11 +361,11 @@ namespace IdleDefenseSurvival.Laboratory
                     Destroy(child.gameObject);
                 _catalogViews.Clear();
 
-                if (ShouldIncludeCatalogType(_showAllFilter, filter, LaboratoryTargetType.Skill))
+                if (filter == LaboratoryTargetType.Skill)
                 {
                     foreach (SkillType skill in Enum.GetValues(typeof(SkillType)))
                     {
-                        if (skill == SkillType.None) continue;
+                        if (GetSkillCategory(skill) != _skillCategory) continue;
                         string id = skill.ToString();
                         LaboratoryRecipe recipe = manager.GetRecipe(LaboratoryTargetType.Skill, id);
                         int level = manager.GetSkillLevel(id);
@@ -399,7 +375,7 @@ namespace IdleDefenseSurvival.Laboratory
                         item.name = $"LabItem_Skill_{id}";
                         item.Bind(LaboratoryTargetType.Skill, id,
                             max ? "MAX" : $"Lv. {level}/{recipe.maxLabLevel}",
-                            null,
+                            GetSkillIcon(skill),
                             manager.IsTargetInProgress(LaboratoryTargetType.Skill, id),
                             _selectionType == LaboratoryTargetType.Skill
                                 && string.Equals(_selectedTargetId, id, StringComparison.OrdinalIgnoreCase),
@@ -408,7 +384,7 @@ namespace IdleDefenseSurvival.Laboratory
                     }
                 }
 
-                if (ShouldIncludeCatalogType(_showAllFilter, filter, LaboratoryTargetType.Card))
+                if (filter == LaboratoryTargetType.Card)
                 {
                     if (CardInventory.Instance == null) return;
                     foreach (var owned in CardInventory.Instance.AllOwned)
@@ -443,21 +419,103 @@ namespace IdleDefenseSurvival.Laboratory
             }
         }
 
-        private void RefreshCatalogAll()
+        private void OnAttackFilterClicked()
         {
-            if (_showAllFilter)
-                return;
-            _showAllFilter = true;
-            _filter = LaboratoryTargetType.Skill;
-            RefreshCatalog(LaboratoryTargetType.Skill);
+            SetSkillCategory(LaboratorySkillCategory.Attack);
         }
 
-        public static bool ShouldIncludeCatalogType(
-            bool showAll,
-            LaboratoryTargetType filter,
-            LaboratoryTargetType itemType)
+        private void OnDefenseFilterClicked()
         {
-            return showAll || filter == itemType;
+            SetSkillCategory(LaboratorySkillCategory.Defense);
+        }
+
+        private void OnEconomyFilterClicked()
+        {
+            SetSkillCategory(LaboratorySkillCategory.Economy);
+        }
+
+        private void OnCardFilterClicked()
+        {
+            if (_filter == LaboratoryTargetType.Card)
+                return;
+
+            _filter = LaboratoryTargetType.Card;
+            if (_selectionType != LaboratoryTargetType.Card)
+            {
+                _selectionType = LaboratoryTargetType.Card;
+                _selectedTargetId = GetFirstOwnedCardId();
+            }
+            RefreshCatalog(LaboratoryTargetType.Card);
+            RefreshDetail();
+        }
+
+        private void SetSkillCategory(LaboratorySkillCategory category)
+        {
+            if (_filter == LaboratoryTargetType.Skill && _skillCategory == category)
+                return;
+
+            _filter = LaboratoryTargetType.Skill;
+            _skillCategory = category;
+            if (_selectionType != LaboratoryTargetType.Skill
+                || !IsSkillIdInCategory(_selectedTargetId, category))
+            {
+                _selectionType = LaboratoryTargetType.Skill;
+                _selectedTargetId = GetFirstSkillId(category);
+            }
+            RefreshCatalog(LaboratoryTargetType.Skill);
+            RefreshDetail();
+        }
+
+        public static LaboratorySkillCategory GetSkillCategory(SkillType skill)
+        {
+            return skill switch
+            {
+                SkillType.AttackDamage or SkillType.AttackSpeed or SkillType.AttackRange or SkillType.CriticalChance or SkillType.CriticalDamage or SkillType.DamagePerRange or SkillType.BounceChance or SkillType.BounceCount or SkillType.DefenseBreak or SkillType.MultiShootChance or SkillType.MultiShootCount or SkillType.PierceCount or SkillType.KnockbackChance or SkillType.KnockbackForce or SkillType.StuntChance or SkillType.StuntDuration or SkillType.LifeSteal or SkillType.ElementMastery or SkillType.UltimateAttack or SkillType.ManaPoint or SkillType.ManaRegen or SkillType.MetalDamageBonus or SkillType.WoodDamageBonus or SkillType.FireDamageBonus or SkillType.WaterDamageBonus or SkillType.EarthDamageBonus or SkillType.LightningDamageBonus or SkillType.WindDamageBonus or SkillType.MoveSpeed or SkillType.CooldownReduction or SkillType.BossDamage or SkillType.EliteDamage or SkillType.HitRate or SkillType.Penetration => LaboratorySkillCategory.Attack,
+                SkillType.HealthPoint or SkillType.HealthRegen or SkillType.DefenseAmount or SkillType.DeathDefy or SkillType.Evasion => LaboratorySkillCategory.Defense,
+                SkillType.InterestWave or SkillType.GoldGain or SkillType.DropRate => LaboratorySkillCategory.Economy,
+                _ => LaboratorySkillCategory.None,
+            };
+        }
+
+        private string GetFirstSkillId(LaboratorySkillCategory category)
+        {
+            foreach (SkillType skill in Enum.GetValues(typeof(SkillType)))
+                if (GetSkillCategory(skill) == category)
+                    return skill.ToString();
+            return null;
+        }
+
+        private static bool IsSkillIdInCategory(string skillId, LaboratorySkillCategory category)
+        {
+            return Enum.TryParse(skillId, true, out SkillType skill)
+                && GetSkillCategory(skill) == category;
+        }
+
+        private string GetFirstOwnedCardId()
+        {
+            if (CardInventory.Instance == null)
+                return null;
+            foreach (var owned in CardInventory.Instance.AllOwned)
+                return owned.Key;
+            return null;
+        }
+
+        private Sprite GetSkillIcon(SkillType skill)
+        {
+            if (skill == SkillType.None)
+                return null;
+            if (_skillIcons.TryGetValue(skill, out Sprite icon))
+                return icon;
+
+            icon = LaboratoryResources.GetSkillIcon(skill);
+            _skillIcons.Add(skill, icon);
+            if (icon == null)
+            {
+                Debug.LogError(
+                    $"[LaboratoryUI] Missing icon for SkillType.{skill} under Resources/Art/Laboratory/Skills.",
+                    this);
+            }
+            return icon;
         }
 
         private void SelectItem(LaboratoryTargetType type, string targetId)
@@ -491,7 +549,10 @@ namespace IdleDefenseSurvival.Laboratory
             Sprite icon = null;
             if (_selectionType == LaboratoryTargetType.Skill
                 && Enum.TryParse(_selectedTargetId, true, out SkillType skill))
+            {
                 name = skill.GetSkillDisplayName();
+                icon = GetSkillIcon(skill);
+            }
             if (_selectionType == LaboratoryTargetType.Card)
             {
                 CardData card = CardDatabase.Instance?.GetCard(_selectedTargetId);
@@ -510,7 +571,6 @@ namespace IdleDefenseSurvival.Laboratory
             {
                 if (_selectionType == LaboratoryTargetType.Card)
                 {
-                    CardData card = CardDatabase.Instance?.GetCard(_selectedTargetId);
                     OwnedCardData owned = CardInventory.Instance?.GetOwnedCard(_selectedTargetId);
                     int baseCardLevel = owned?.Level ?? 1;
                     int currentEffectiveLevel = Math.Max(1, baseCardLevel) + current;
@@ -563,25 +623,39 @@ namespace IdleDefenseSurvival.Laboratory
                     ? "Waktu Riset: -"
                     : $"Waktu Riset: {FormatDuration(recipe.GetDurationSeconds(targetLevel))}";
 
-            RefreshCosts(recipe, targetLevel);
-            string warning = GetUpgradeWarning(manager, recipe, targetLevel);
+            bool hasUpgradeCosts = manager.TryGetUpgradeCosts(
+                recipe, targetLevel, out long coinNeeded, out long meatNeeded);
+            RefreshCosts(recipe, targetLevel, hasUpgradeCosts, coinNeeded, meatNeeded);
+            string warning = GetUpgradeWarning(
+                manager, recipe, targetLevel, hasUpgradeCosts, coinNeeded, meatNeeded);
             if (_upgradeButton != null)
                 _upgradeButton.interactable = string.IsNullOrEmpty(warning);
             if (_warningStatusText != null)
                 _warningStatusText.text = warning;
         }
 
-        private void RefreshCosts(LaboratoryRecipe recipe, int targetLevel)
+        private void RefreshCosts(
+            LaboratoryRecipe recipe,
+            int targetLevel,
+            bool hasUpgradeCosts,
+            long coinNeeded,
+            long meatNeeded)
         {
             EconomyManager economy = EconomyManager.Instance;
             InventoryService inventory = InventoryService.Instance;
             long coinOwned = economy?.GetCurrency(CurrencyType.Gold) ?? 0;
             long meatOwned = economy?.GetCurrency(CurrencyType.Meat) ?? 0;
-            long coinNeeded = recipe.GetCoinCost(targetLevel);
-            long meatNeeded = recipe.GetMeatCost(targetLevel);
 
-            SetCostText(_coinCostText, coinOwned, coinNeeded);
-            SetCostText(_meatCostText, meatOwned, meatNeeded);
+            if (hasUpgradeCosts)
+            {
+                SetCostText(_coinCostText, coinOwned, coinNeeded);
+                SetCostText(_meatCostText, meatOwned, meatNeeded);
+            }
+            else
+            {
+                SetCostUnavailable(_coinCostText);
+                SetCostUnavailable(_meatCostText);
+            }
 
             if (_dynamicMaterialContainer == null) return;
             foreach (Transform child in _dynamicMaterialContainer)
@@ -591,8 +665,9 @@ namespace IdleDefenseSurvival.Laboratory
             foreach (LaboratoryItemRequirement requirement in recipe.requiredItems ?? new List<LaboratoryItemRequirement>())
             {
                 if (requirement == null || string.IsNullOrWhiteSpace(requirement.itemId)) continue;
-                int owned = inventory?.GetTotalQuantity(requirement.itemId) ?? 0;
                 int needed = recipe.GetItemQuantity(requirement, targetLevel);
+                if (needed <= 0) continue;
+                int owned = inventory?.GetTotalQuantity(requirement.itemId) ?? 0;
                 ItemData item = ItemDatabase.Instance?.GetItem(requirement.itemId);
                 LabMaterialCostUI view = Instantiate(_materialCostSlotPrefab, _dynamicMaterialContainer);
                 view.gameObject.SetActive(true);
@@ -605,15 +680,31 @@ namespace IdleDefenseSurvival.Laboratory
         {
             if (text == null) return;
             text.text = $"{owned:N0} / {needed:N0}";
-            text.color = owned >= needed ? new Color32(80, 220, 120, 255) : new Color32(240, 90, 90, 255);
+            text.color = owned >= needed
+                ? GameColors.laboratoryCostAffordable
+                : GameColors.laboratoryCostUnaffordable;
         }
 
-        private string GetUpgradeWarning(LaboratoryManager manager, LaboratoryRecipe recipe, int targetLevel)
+        private void SetCostUnavailable(TextMeshProUGUI text)
+        {
+            if (text == null) return;
+            text.text = "N/A";
+            text.color = GameColors.laboratoryCostUnaffordable;
+        }
+
+        private string GetUpgradeWarning(
+            LaboratoryManager manager,
+            LaboratoryRecipe recipe,
+            int targetLevel,
+            bool hasUpgradeCosts,
+            long coinNeeded,
+            long meatNeeded)
         {
             int current = _selectionType == LaboratoryTargetType.Skill
                 ? manager.GetSkillLevel(_selectedTargetId)
                 : manager.GetCardLevel(_selectedTargetId);
             if (current >= recipe.maxLabLevel) return "LEVEL MAKSIMAL";
+            if (!hasUpgradeCosts) return "Biaya upgrade belum tersedia";
             if (manager.IsTargetInProgress(_selectionType, _selectedTargetId)) return "Skill sedang diriset";
             bool hasEmptySlot = false;
             for (int i = 0; i < LaboratoryManager.MaxSlots; i++)
@@ -627,12 +718,15 @@ namespace IdleDefenseSurvival.Laboratory
             EconomyManager economy = EconomyManager.Instance;
             InventoryService inventory = InventoryService.Instance;
             if (economy == null || inventory == null) return "Sistem belum siap";
-            if (!economy.HasEnoughCurrency(CurrencyType.Gold, recipe.GetCoinCost(targetLevel))) return "Coin tidak cukup";
-            if (!economy.HasEnoughCurrency(CurrencyType.Meat, recipe.GetMeatCost(targetLevel))) return "Meat tidak cukup";
+            if (!economy.HasEnoughCurrency(CurrencyType.Gold, coinNeeded)) return "Coin tidak cukup";
+            if (!economy.HasEnoughCurrency(CurrencyType.Meat, meatNeeded)) return "Meat tidak cukup";
             foreach (LaboratoryItemRequirement requirement in recipe.requiredItems ?? new List<LaboratoryItemRequirement>())
-                if (requirement != null
-                    && !inventory.HasItem(requirement.itemId, recipe.GetItemQuantity(requirement, targetLevel)))
+            {
+                if (requirement == null || string.IsNullOrWhiteSpace(requirement.itemId)) continue;
+                int needed = recipe.GetItemQuantity(requirement, targetLevel);
+                if (needed > 0 && !inventory.HasItem(requirement.itemId, needed))
                     return "Bahan tidak cukup";
+            }
             return "";
         }
 
@@ -671,9 +765,16 @@ namespace IdleDefenseSurvival.Laboratory
         {
             if (_isActionPending) return;
             _isActionPending = true;
-            LaboratoryManager.Instance?.ClaimResearch(slotIndex);
-            _isActionPending = false;
-            RefreshAll();
+            try
+            {
+                LaboratoryManager manager = LaboratoryManager.Instance;
+                if (manager == null || !manager.ClaimResearch(slotIndex))
+                    RefreshSlots();
+            }
+            finally
+            {
+                _isActionPending = false;
+            }
         }
 
         private void OnBackClicked()
@@ -693,281 +794,25 @@ namespace IdleDefenseSurvival.Laboratory
             RefreshDetail();
         }
 
-        private void ApplyLaboratoryVisualTheme()
+        public static string FormatDuration(long seconds)
         {
-            Image background = transform.Find("BackgroundPanel")?.GetComponent<Image>();
-            if (background != null) {
-                background.color = new Color32(12, 31, 70, 255);
-            }
-            Transform mainContent = transform.Find("MainContentContainer");
-            if (mainContent != null)
-            {
-                if (mainContent.TryGetComponent<Image>(out var mainImage))
-                    mainImage.color = new Color32(8, 22, 48, 255);
-            }
+            if (seconds <= 0)
+                return "0d";
 
-            Transform leftSection = transform.Find("MainContentContainer/Left_SlotsSection");
-            if (leftSection != null)
-            {
-                if (leftSection.TryGetComponent<Image>(out var leftImage))
-                    leftImage.color = new Color32(20, 48, 84, 255);
-                if (leftSection.TryGetComponent<VerticalLayoutGroup>(out var leftLayout))
-                {
-                    leftLayout.padding = new RectOffset(14, 14, 12, 12);
-                    leftLayout.spacing = 10f;
-                }
-            }
+            long totalDays = seconds / 86400;
+            long remainingSeconds = seconds % 86400;
+            int hours = (int)(remainingSeconds / 3600);
+            int minutes = (int)(remainingSeconds % 3600 / 60);
+            int secs = (int)(remainingSeconds % 60);
+            List<string> parts = new(4);
 
-            Transform rightSection = transform.Find("MainContentContainer/Right_CatalogAndDetailSection");
-            if (rightSection != null)
-            {
-                if (rightSection.TryGetComponent<VerticalLayoutGroup>(out var rightLayout))
-                {
-                    rightLayout.spacing = 12f;
-                    rightLayout.padding = new RectOffset(0, 0, 0, 0);
-                }
-            }
+            if (totalDays > 0) parts.Add($"{totalDays}d");
+            if (hours > 0) parts.Add($"{hours:00}h");
+            if (minutes > 0) parts.Add($"{minutes:00}m");
+            if (secs > 0) parts.Add($"{secs:00}s");
 
-            Transform catalog = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection");
-            if (catalog != null)
-            {
-                if (catalog.TryGetComponent<Image>(out var catalogImage))
-                    catalogImage.color = new Color32(18, 43, 82, 255);
-                if (catalog.TryGetComponent<VerticalLayoutGroup>(out var catalogLayout))
-                    catalogLayout.spacing = 8f;
-            }
-
-            Transform catalogContent = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection/CatalogScrollView/Viewport/Content");
-            if (catalogContent != null)
-            {
-                if (catalogContent.TryGetComponent<GridLayoutGroup>(out var grid))
-                {
-                    grid.cellSize = new Vector2(118f, 138f);
-                    grid.spacing = new Vector2(10f, 10f);
-                    grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
-                    grid.constraintCount = 5;
-                    grid.padding = new RectOffset(8, 8, 8, 8);
-                }
-            }
-
-            Transform filterTabs = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/CatalogSection/FilterTabGroup");
-            if (filterTabs != null)
-            {
-                if (filterTabs.TryGetComponent<Image>(out var filterImage))
-                    filterImage.color = new Color32(22, 54, 92, 255);
-            }
-
-            Transform detail = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel");
-            if (detail != null)
-            {
-                if (detail.TryGetComponent<Image>(out var detailImage))
-                    detailImage.color = new Color32(20, 45, 82, 255);
-            }
-
-            Transform upgradeButton = transform.Find("MainContentContainer/Right_CatalogAndDetailSection/UpgradeDetailPanel/ActionFooter/UpgradeButton");
-            if (upgradeButton != null)
-            {
-                if (upgradeButton.TryGetComponent<Image>(out var buttonImage))
-                    buttonImage.color = new Color32(66, 139, 214, 255);
-            }
-
-            Transform backButton = transform.Find("Back");
-            if (backButton != null)
-            {
-                if (backButton.TryGetComponent<Image>(out var backImage))
-                    backImage.color = new Color32(34, 78, 145, 255);
-            }
-
-            Transform title = transform.Find("Title");
-            if (title != null)
-            {
-                if (title.TryGetComponent<TextMeshProUGUI>(out var titleText))
-                {
-                    titleText.color = Color.white;
-                    titleText.fontSize = Mathf.Max(titleText.fontSize, 34f);
-                }
-            }
+            return string.Join(" ", parts);
         }
 
-        private static string FormatDuration(long seconds)
-        {
-            if (seconds < 0) seconds = 0;
-            TimeSpan time = TimeSpan.FromSeconds(seconds);
-            return $"{(int)time.TotalHours:00}j {time.Minutes:00}m {time.Seconds:00}d";
-        }
-
-        private static RectTransform CreateFallbackPanel(Transform parent, string name, Color color)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(parent, false);
-            go.GetComponent<Image>().color = color;
-            return go.GetComponent<RectTransform>();
-        }
-
-        private static TextMeshProUGUI CreateFallbackText(Transform parent, string name, string text,
-            Vector2 size, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, float fontSize)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
-            go.transform.SetParent(parent, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = size;
-            rect.anchoredPosition = position;
-            TextMeshProUGUI label = go.GetComponent<TextMeshProUGUI>();
-            label.text = text;
-            label.fontSize = fontSize;
-            label.alignment = TextAlignmentOptions.Center;
-            label.color = Color.white;
-            label.textWrappingMode = TextWrappingModes.Normal;
-            return label;
-        }
-
-        private static Button CreateFallbackButton(Transform parent, string name, string text,
-            Vector2 size, Vector2 anchorMin, Vector2 anchorMax, Vector2 position)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            RectTransform rect = go.GetComponent<RectTransform>();
-            rect.anchorMin = anchorMin;
-            rect.anchorMax = anchorMax;
-            rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = size;
-            rect.anchoredPosition = position;
-            go.GetComponent<Image>().color = new Color32(65, 110, 155, 255);
-            CreateFallbackText(go.transform, "Text", text,
-                size, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, 22);
-            return go.GetComponent<Button>();
-        }
-
-        private static void StretchFallback(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-        }
-
-        private LabSlotUI CreateFallbackSlotPrefab()
-        {
-            var root = new GameObject("LabSlotCardPrefab",
-                typeof(RectTransform), typeof(Image), typeof(LabSlotUI));
-            RectTransform rootRect = root.GetComponent<RectTransform>();
-            rootRect.sizeDelta = new Vector2(600, 140);
-            root.GetComponent<Image>().color = new Color32(42, 58, 82, 255);
-            root.transform.SetParent(transform, false);
-            root.SetActive(false);
-
-            RectTransform locked = CreateFallbackPanel(root.transform, "LockedStateGroup", new Color32(55, 55, 68, 255));
-            StretchFallback(locked);
-            var lockIcon = new GameObject("LockIcon", typeof(RectTransform), typeof(Image));
-            lockIcon.transform.SetParent(locked, false);
-            lockIcon.GetComponent<RectTransform>().sizeDelta = new Vector2(50, 50);
-            CreateFallbackText(locked, "SlotTitleText", "SLOT",
-                new Vector2(160, 45), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(170, 25), 24);
-            Button unlock = CreateFallbackButton(locked, "UnlockButton", "BUKA",
-                new Vector2(160, 50), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-100, 0));
-            CreateFallbackText(unlock.transform, "GemCostText", "0 Gem",
-                new Vector2(140, 35), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, 22);
-
-            RectTransform empty = CreateFallbackPanel(root.transform, "EmptyStateGroup", new Color32(42, 58, 82, 255));
-            empty.gameObject.SetActive(false);
-            StretchFallback(empty);
-            CreateFallbackText(empty, "EmptyText", "Slot Kosong - Pilih Skill/Kartu untuk Ditingkatkan",
-                new Vector2(560, 70), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, 24);
-
-            RectTransform active = CreateFallbackPanel(root.transform, "ActiveStateGroup", new Color32(38, 68, 82, 255));
-            active.gameObject.SetActive(false);
-            StretchFallback(active);
-            var skillIcon = new GameObject("SkillIcon", typeof(RectTransform), typeof(Image));
-            skillIcon.transform.SetParent(active, false);
-            RectTransform skillRect = skillIcon.GetComponent<RectTransform>();
-            skillRect.anchorMin = new Vector2(0f, 0.5f);
-            skillRect.anchorMax = new Vector2(0f, 0.5f);
-            skillRect.anchoredPosition = new Vector2(70, 0);
-            skillRect.sizeDelta = new Vector2(90, 90);
-            CreateFallbackText(active, "SkillNameAndLevelText", "",
-                new Vector2(360, 45), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(300, 35), 22);
-
-            var sliderObject = new GameObject("ProgressSlider", typeof(RectTransform), typeof(Image), typeof(Slider));
-            sliderObject.transform.SetParent(active, false);
-            RectTransform sliderRect = sliderObject.GetComponent<RectTransform>();
-            sliderRect.anchorMin = new Vector2(0f, 0.5f);
-            sliderRect.anchorMax = new Vector2(1f, 0.5f);
-            sliderRect.offsetMin = new Vector2(150, -12);
-            sliderRect.offsetMax = new Vector2(-260, 12);
-            var fillArea = new GameObject("Fill Area", typeof(RectTransform));
-            fillArea.transform.SetParent(sliderObject.transform, false);
-            StretchFallback(fillArea.GetComponent<RectTransform>());
-            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image));
-            fill.transform.SetParent(fillArea.transform, false);
-            StretchFallback(fill.GetComponent<RectTransform>());
-            fill.GetComponent<Image>().color = new Color32(70, 180, 120, 255);
-            Slider slider = sliderObject.GetComponent<Slider>();
-            slider.fillRect = fill.GetComponent<RectTransform>();
-            slider.interactable = false;
-
-            CreateFallbackText(active, "CountdownText", "",
-                new Vector2(220, 40), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-130, -35), 20);
-            Button claim = CreateFallbackButton(active, "ClaimButton", "KLAIM",
-                new Vector2(160, 45), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-100, 35));
-            claim.GetComponent<Image>().color = new Color32(70, 170, 100, 255);
-            claim.gameObject.SetActive(false);
-
-            return root.GetComponent<LabSlotUI>();
-        }
-
-        private LabCatalogItemUI CreateFallbackCatalogPrefab()
-        {
-            var root = new GameObject("LabItemCardPrefab",
-                typeof(RectTransform), typeof(Image), typeof(Button), typeof(LabCatalogItemUI));
-            root.transform.SetParent(transform, false);
-            root.SetActive(false);
-            RectTransform rect = root.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(130, 150);
-            root.GetComponent<Image>().color = new Color32(44, 58, 78, 255);
-            var icon = new GameObject("IconImage", typeof(RectTransform), typeof(Image));
-            icon.transform.SetParent(root.transform, false);
-            RectTransform iconRect = icon.GetComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0.5f, 1f);
-            iconRect.anchorMax = new Vector2(0.5f, 1f);
-            iconRect.pivot = new Vector2(0.5f, 1f);
-            iconRect.anchoredPosition = new Vector2(0, -8);
-            iconRect.sizeDelta = new Vector2(84, 84);
-            CreateFallbackText(root.transform, "LevelBadgeText", "",
-                new Vector2(120, 35), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 42), 20);
-            RectTransform overlay = CreateFallbackPanel(root.transform, "InProgressOverlay", new Color32(0, 0, 0, 180));
-            StretchFallback(overlay);
-            overlay.gameObject.SetActive(false);
-            RectTransform highlight = CreateFallbackPanel(root.transform, "SelectedHighlight", new Color32(90, 180, 255, 60));
-            StretchFallback(highlight);
-            highlight.gameObject.SetActive(false);
-            return root.GetComponent<LabCatalogItemUI>();
-        }
-
-        private LabMaterialCostUI CreateFallbackMaterialPrefab()
-        {
-            var root = new GameObject("MaterialCostSlotPrefab",
-                typeof(RectTransform), typeof(Image), typeof(LabMaterialCostUI));
-            root.transform.SetParent(transform, false);
-            root.SetActive(false);
-            RectTransform rect = root.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(150, 120);
-            root.GetComponent<Image>().color = new Color32(48, 58, 78, 255);
-            var icon = new GameObject("IconImage", typeof(RectTransform), typeof(Image));
-            icon.transform.SetParent(root.transform, false);
-            RectTransform iconRect = icon.GetComponent<RectTransform>();
-            iconRect.anchorMin = new Vector2(0.5f, 1f);
-            iconRect.anchorMax = new Vector2(0.5f, 1f);
-            iconRect.pivot = new Vector2(0.5f, 1f);
-            iconRect.anchoredPosition = new Vector2(0, -8);
-            iconRect.sizeDelta = new Vector2(60, 60);
-            CreateFallbackText(root.transform, "NameText", "",
-                new Vector2(140, 30), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 34), 18);
-            CreateFallbackText(root.transform, "QuantityText", "",
-                new Vector2(140, 35), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0, 5), 20);
-            return root.GetComponent<LabMaterialCostUI>();
-        }
     }
 }

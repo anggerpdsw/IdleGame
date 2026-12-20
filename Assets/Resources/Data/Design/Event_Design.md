@@ -1,8 +1,8 @@
 # Event System Design
 
-**Version**: v7 (Save version 7)  
+**Save Schema**: Current save version 1
 **Status**: Production-Ready — State Machine Integrated  
-**Last Updated**: 2026-10-10
+**Last Updated**: 2026-12-20
 
 ---
 
@@ -14,7 +14,7 @@ Event System adalah framework **scalable, data-driven** untuk mengelola temporar
 - Zero disruption ke gameplay existing (null-safe hooks)
 - State machine formal untuk lifecycle management
 - Single source of truth: `dataEvent.json`
-- Full persistence via save v7
+- Full persistence via the current save schema
 - Event-driven UI (subscribe ke `OnStateChanged`, never poll)
 
 **First Implementation**: "Abyss Awakens" — void-themed event dengan boss collapse mechanic.
@@ -82,7 +82,7 @@ Completed/Failed → Cooldown → Idle
 
 | File | Purpose |
 |------|---------|
-| `EventSaveData.cs` | Save schema v7 (state, threat, currency, objectives, nextEventStartAt, shop purchases, codex, chest pity) |
+| `EventSaveData.cs` | Current save schema v1 (state, threat, currency, objectives, nextEventStartAt, shop purchases, codex, chest pity) |
 | `dataEvent.json` | Event definitions (threat rates, choices, escalation thresholds, boss stats, rewards, shop items, chest config) |
 
 ### 3.3 UI Components
@@ -401,7 +401,7 @@ EventIncidentUI listens → Show 3s banner popup
 
 ---
 
-## 10. Save Schema (v7)
+## 10. Save Schema (current version 1)
 
 ### 10.1 EventSaveData
 
@@ -426,16 +426,10 @@ public class EventSaveData
 }
 ```
 
-### 10.2 Migration (v6 → v7)
+### 10.2 Save Compatibility
 
-```csharp
-if (data.version < 7) {
-    data.eventData ??= new EventSaveData();
-    data.version = 7;
-}
-```
-
-**Backward compatible**: Old saves load with default `EventSaveData`.
+Event state is part of the current save version 1 schema. The game does not load or
+migrate saves from other versions.
 
 ---
 
@@ -578,7 +572,7 @@ ServiceLocator.EventService?.RegisterKill(isElite, isBoss, enemyId);
 Add this file to `Assets/Resources/Data/Design/README.md` master index:
 
 ```markdown
-| `Event_Design.md` | Event system | State machine, threat, choices, escalation, boss, shop, chest, codex, pet, save v7 |
+| `Event_Design.md` | Event system | State machine, threat, choices, escalation, boss, shop, chest, codex, pet, current save schema v1 |
 ```
 
 Update `CLAUDE.md` §55 extension map:
@@ -725,7 +719,7 @@ Event System complete dengan:
 - ✅ Chest Gacha (20-roll pity system)
 - ✅ Codex auto-unlock (on enemy discovery)
 - ✅ Pet integration (unlock + duplicate handling)
-- ✅ Full persistence (save v7, backward compatible)
+- ✅ Full persistence (current save schema v1; other save versions are not loaded)
 - ✅ 50+ event scalability (data-driven JSON)
 
 **Status**: Production-ready. Abyss Awakens playable end-to-end.

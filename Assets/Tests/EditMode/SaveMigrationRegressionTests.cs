@@ -1,6 +1,8 @@
 #if UNITY_EDITOR && UNITY_INCLUDE_TESTS
 using IdleDefenseSurvival.Equipment;
+using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Inventory;
+using IdleDefenseSurvival.Manager;
 using IdleDefenseSurvival.Save;
 using Newtonsoft.Json;
 using NUnit.Framework;
@@ -9,6 +11,37 @@ namespace IdleDefenseSurvival.Tests
 {
     public sealed class SaveMigrationRegressionTests
     {
+        [TestCase(1, true)]
+        [TestCase(9, true)]
+        [TestCase(0, false)]
+        [TestCase(10, false)]
+        public void SaveVersionPolicy_AcceptsOnlyCompatibleVersions(int version, bool expected)
+        {
+            Assert.AreEqual(expected, SaveManager.IsSupportedSaveVersion(version));
+        }
+
+        [Test]
+        public void MissingSaveFields_ReceiveCurrentDefaults()
+        {
+            SaveData data = JsonConvert.DeserializeObject<SaveData>(
+                "{\"version\":9}",
+                new JsonSerializerSettings { NullValueHandling = NullValueHandling.Ignore });
+
+            Assert.IsNotNull(data);
+            Assert.IsNotNull(data.account);
+            Assert.IsNotNull(data.currency);
+            Assert.IsNotNull(data.gameState);
+            Assert.IsNotNull(data.inventoryData);
+            Assert.IsEmpty(data.inventoryData.Items);
+            Assert.IsEmpty(data.inventoryData.SocketedGems);
+            Assert.IsNotNull(data.equipmentData);
+            Assert.IsEmpty(data.equipmentData.EquippedItems);
+            Assert.IsEmpty(data.equipmentData.UnlockedSlots);
+            Assert.IsNotNull(data.craftQueue);
+            Assert.IsNotNull(data.eventData);
+            Assert.IsNotNull(data.laboratoryData);
+        }
+
         [Test]
         public void LegacyNestedEquipmentItem_NormalizesExactInstanceIdAndValidatesReference()
         {
