@@ -250,6 +250,10 @@ public bool HasCurrency(CurrencyType type, long amount)
 
 **Always check BEFORE attempting transaction.**
 
+When an action requires multiple currencies, use
+`EconomyManager.TrySpendCurrencyBatch`: it validates all balances first, updates
+all balances together, then publishes currency-change events.
+
 ---
 
 ## 5. Transaction Pattern

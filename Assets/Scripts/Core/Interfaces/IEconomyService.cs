@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using IdleDefenseSurvival.Economy;
 
 namespace IdleDefenseSurvival.Core.Interfaces
@@ -15,6 +16,7 @@ namespace IdleDefenseSurvival.Core.Interfaces
 
         void AddCurrency(CurrencyType type, long amount, string reason = "");
         bool TrySpendCurrency(CurrencyType type, long amount, string reason = "");
+        bool TrySpendCurrencyBatch(IReadOnlyDictionary<CurrencyType, long> amounts, string reason = "");
         bool HasEnoughCurrency(CurrencyType type, long amount);
         long GetCurrency(CurrencyType type);
         void SetCurrency(CurrencyType type, long amount);

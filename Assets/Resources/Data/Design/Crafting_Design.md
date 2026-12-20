@@ -110,8 +110,10 @@ craft count. Meat costs are:
 
 These are approximately one, one-tenth, and three-fifths of the guaranteed
 500-Meat daily reward at rarity 1. Rarity scaling and craft-count scaling remain
-linear. This rebalance changes only Meat; base gold, gems, recipe costs,
-materials, and upgrade costs are unchanged.
+linear. Equipment upgrade currency costs use the corresponding rarity-adjusted
+equipment crafting Gold/Meat costs as their baseline, at 5% per current item
+level; see [Equipment_Design.md](./Equipment_Design.md). Recipe costs, materials,
+and crafting prices are unchanged.
 
 ---
 

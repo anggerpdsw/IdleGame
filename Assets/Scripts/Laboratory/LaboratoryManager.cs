@@ -5,7 +5,6 @@ using Newtonsoft.Json;
 using UnityEngine;
 using IdleDefenseSurvival.Card;
 using IdleDefenseSurvival.Card.Behavior;
-using IdleDefenseSurvival.Controller;
 using IdleDefenseSurvival.Core;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Economy;
@@ -294,25 +293,16 @@ namespace IdleDefenseSurvival.Laboratory
             if (!TryGetWaveCycleSeconds(out double waveCycleSeconds))
                 return false;
 
-            double gameSpeed = GameSpeedController.GetCurrentSpeed();
-            if (gameSpeed <= 0 || double.IsNaN(gameSpeed) || double.IsInfinity(gameSpeed))
-            {
-                Debug.LogError("[Laboratory] Current game speed must be a positive finite value to calculate research costs.");
-                return false;
-            }
-
             SaveManager saveManager = SaveManager.Instance;
             long goldIncomeCost = LaboratoryCostCalculator.EstimateIncomeCost(
-                saveManager?.GetHighestGoldEarned() ?? 0L,
+                saveManager?.GetHighestGoldEarnedPerWave() ?? 0L,
                 waveCycleSeconds,
                 targetHours,
-                gameSpeed,
                 _dailyRewardProvider.GetReward(0).Amount);
             long meatIncomeCost = LaboratoryCostCalculator.EstimateIncomeCost(
-                saveManager?.GetHighestMeatEarned() ?? 0L,
+                saveManager?.GetHighestMeatEarnedPerWave() ?? 0L,
                 waveCycleSeconds,
                 targetHours,
-                gameSpeed,
                 _dailyRewardProvider.GetReward(2).Amount);
 
             goldCost = recipe.GetCoinCost(targetLevel, goldIncomeCost);

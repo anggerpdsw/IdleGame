@@ -86,6 +86,16 @@ CurrentWave = Mathf.Clamp(CurrentWave, 1, _maxWave);
 
 ---
 
+## 3.1 Run Income Accounting
+
+`WaveManager` accumulates Gold, Meat, and EXP across the entire run; these totals are not reset at
+each wave. When a run ends, `SaveManager.RecordHighestGoldMeatExp` receives the run totals and the
+number of waves reached. It retains the existing best run totals and also stores the best average
+Gold/Meat income per wave for Laboratory cost estimation. New records are saved immediately.
+
+Legacy saves without the per-wave average fields derive an estimate from the saved run total divided
+by the highest wave reached for that tier. Do not treat the cumulative run total as one wave's income.
+
 ## 4. Wave Data Schema
 
 **File:** `Assets/Resources/Data/dataWave.json`

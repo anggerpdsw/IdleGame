@@ -401,6 +401,9 @@ They must not share allocation or level-up checks:
 - Skill Tree points grant `1` point per player level.
 - A player may have unspent attribute points and still receive the new Skill
   Tree point.
+- A level-1 fresh account starts with one unspent Skill Tree point. The initial
+  `SaveData.skillTreeBonus` must be available before save-loaded subscribers
+  initialize; opening the tree then generates its first choice batch.
 - Authoritative Skill Tree balance:
   `unspentSkillPoints = max(0, account.level - totalAllocatedSkillPoints)`.
 - Level-up reconciliation runs independently of attribute allocation.
@@ -423,6 +426,7 @@ resetting Skill Tree point growth.
 [ ] Save/load preserves attribute values
 [ ] UI displays correct total stats
 [ ] Per-point bonuses match dataMainAttribute.json
+[ ] A fresh level-1 save can open and confirm its initial Skill Tree choices
 [ ] All 4 attributes contribute to expected stats
 ```
 

@@ -242,6 +242,66 @@ namespace IdleDefenseSurvival.Economy
         }
 
         /// <summary>
+        /// Subtracts multiple currencies only when every requested balance is available.
+        /// All balances are updated before any change event is published.
+        /// </summary>
+        public bool TrySpendCurrencyBatch(
+            IReadOnlyDictionary<CurrencyType, long> amounts,
+            string reason = "")
+        {
+            if (amounts == null) return false;
+
+            var changes = new List<CurrencyBatchChange>(amounts.Count);
+            foreach (var entry in amounts)
+            {
+                if (!Enum.IsDefined(typeof(CurrencyType), entry.Key) || entry.Value < 0)
+                    return false;
+                if (entry.Value == 0) continue;
+
+                long oldAmount = _currency.Get(entry.Key);
+                if (oldAmount < entry.Value)
+                    return false;
+
+                changes.Add(new CurrencyBatchChange(
+                    entry.Key,
+                    entry.Value,
+                    oldAmount,
+                    oldAmount - entry.Value));
+            }
+
+            if (changes.Count == 0) return false;
+
+            foreach (var change in changes)
+                _currency.Set(change.Type, change.NewAmount);
+
+            foreach (var change in changes)
+            {
+                try
+                {
+                    SaveManager.Instance?.AddSpending(change.Type, change.Amount);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogError($"[Economy] Failed to record {change.Type} spending: {exception.Message}");
+                }
+
+                try
+                {
+                    RaiseCurrencyChanged(change.Type, change.OldAmount, change.NewAmount);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogError($"[Economy] Currency change subscriber failed for {change.Type}: {exception.Message}");
+                }
+
+                if (_debug && !string.IsNullOrEmpty(reason))
+                    Debug.Log($"[Economy] -{change.Amount} {change.Type} for {reason} (Remaining: {change.NewAmount})");
+            }
+
+            return true;
+        }
+
+        /// <summary>
         /// Check if player has enough currency.
         /// </summary>
         public bool HasEnoughCurrency(CurrencyType type, long amount) => _currency.HasEnough(type, amount);

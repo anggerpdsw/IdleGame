@@ -25,6 +25,15 @@ Template:
 - Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; scoped `git diff --check` passed. EditMode tests were not run because Unity was already active.
 - Remaining issues: Runtime load/save/reload and Unity EditMode validation remain unverified.
 
+## 2026-12-20 - Fresh account mission and Skill Tree initialization
+- Request: Ensure a new level-1 account starts with one active Mission slot and can use its initial Skill Tree point.
+- Systems: Fresh-save loading, `OnSaveLoaded` subscribers, Mission generation, Skill Tree choice generation.
+- Files changed: `SaveManager.cs`, `SaveMigrationRegressionTests.cs`, `Mission_Design.md`, `Attribute_Design.md`, and this history.
+- Existing systems reused: The normal save-load apply/notify flow, `MissionService.OnSaveLoaded`, and `SkillTreeBonusManager.OpenSkillTreeSelection`.
+- Decisions: Route a missing-save payload through the same normalization, application, and notification path as a disk-loaded payload; publish `LastLoadedSaveData` before notifying subscribers. Keep the existing default of one Mission slot and one Skill Tree point at level 1.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors; `git diff --check` passed. Added a focused EditMode regression test for data availability during `OnSaveLoaded`; Unity EditMode tests were not run because no standalone test project is available in this environment.
+- Remaining issues: Unity Play Mode confirmation of the first-run Mission and Skill Tree UI remains required.
+
 ## 2026-12-20 - Laboratory material cost row layout
 - Request: Make `MaterialCostSlotPrefab` visible and readable in the Laboratory detail view.
 - Systems: Scene-authored Laboratory cost list, vertical layout sizing, and prefab TMP/Image presentation.
@@ -37,11 +46,11 @@ Template:
 ## 2026-12-20 - Laboratory income-scaled currency costs
 - Request: Balance Laboratory Gold and Meat upgrade costs against progression income; target approximately 2.51 hours of normal game income per upgrade.
 - Systems: Laboratory recipes, wave progression, daily reward estimates, UI affordability preview, and atomic research payment.
-- Files changed: `LaboratoryData.cs`, `LaboratoryManager.cs`, `LaboratoryUIController.cs`, `dataLaboratoryRecipes.json`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `FEATURE_REGISTRY.md`, and this history.
-- Existing systems reused: Per-wave highest earnings in `SaveManager`, wave duration in `WaveManager` / `dataWave.json`, `DailyRewardProvider`, and the existing atomic research transaction.
-- Decisions: Keep recipe level-growth costs as a minimum, and floor Gold/Meat costs to the larger of the best recorded wave earnings projected over 2.51 hours at the selected game speed or the prorated daily reward. Centralize calculation so UI, validation, and payment use the same amounts; fail closed if wave timing cannot be resolved.
-- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 existing warnings and 0 errors; recipe JSON parsed with target hours 6; changed-scope `git diff --check` passed. VS Code could not discover `LaboratoryScalingTests.cs`, so the focused EditMode tests did not run.
-- Remaining issues: Best-per-wave save data is a high-water mark rather than an average; verify the estimate against live play income and tune `targetUpgradeIncomeHours` if needed.
+- Files changed: `LaboratoryData.cs`, `LaboratoryManager.cs`, `LaboratoryUIController.cs`, `SaveManager.cs`, `WaveManager.cs`, `WaveProgressData.cs`, `dataLaboratoryRecipes.json`, `LaboratoryScalingTests.cs`, `Laboratory_Design.md`, `Wave_Design.md`, `SaveManager_Design.md`, `FEATURE_REGISTRY.md`, and this history.
+- Existing systems reused: Saved run-income totals and wave progress in `SaveManager`, wave duration in `WaveManager` / `dataWave.json`, `DailyRewardProvider`, and the existing atomic research transaction.
+- Decisions: Keep recipe level-growth costs as a minimum, and floor Gold/Meat costs to the larger of persisted average run income per wave projected over 2.51 hours at normal 1x game speed or the prorated daily reward. Preserve cumulative run totals for daily rewards; store separate per-wave averages for Laboratory pricing, save new records immediately, and use a legacy-save fallback from run totals/highest wave. Do not let the game-speed button change the price.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded in 9m15s with 0 errors and 40 warnings (Unity package/editor warnings plus 5 existing runtime-code warnings); `git diff --check` passed. No standalone test `.csproj` was found, and Unity EditMode tests were not run.
+- Remaining issues: The run-average estimate still needs validation against observed earnings across tiers and wave progress; tune `targetUpgradeIncomeHours` if playtests show imbalance.
 
 ## 2026-12-20 - Individual Laboratory Skill icons
 - Request: Give every Laboratory Skill its own name-matched icon and load it through the existing resource cache.
@@ -283,4 +292,12 @@ Template:
 - Files changed: `Assets/Scripts/Player/PlayerVitalsController.cs`, `Assets/Scripts/Player/Player.cs`, `Assets/Scripts/Manager/WaveManager.cs`, status/wave design docs.
 - Decisions: `EndRun()` enables run-ended immunity and `InitializeRun()` disables it for the fresh run. Immune vitals ignore damage and skip regeneration while waiting.
 - Verification: C# build and Play Mode popup/damage checks remain required.
+
+## 2026-12-20 - Equipment upgrade cost rebalance
+- Request: Make equipment upgrade costs reasonable relative to crafting costs.
+- Systems: Duplicate-equipment upgrade pricing, atomic Gold/Meat spending, upgrade UI preview.
+- Files changed: `Assets/Scripts/Upgrade/UpgradeManager.cs`, `Assets/Scripts/UI/Upgrade/UpgradePanelUI.cs`, `Assets/Scripts/Economy/EconomyManager.cs`, `Assets/Scripts/Core/Interfaces/IEconomyService.cs`, `Assets/Scripts/Utilities/GameConstants.cs`, focused EditMode tests, Equipment/Crafting/Economy design docs, and this history.
+- Decisions: Each level costs 5% of the rarity-adjusted crafting Gold and Meat cost multiplied by the item's current level. Bulk upgrades sum sequential levels and stop at max level. Both currencies are validated and deducted atomically; the UI preview and affordability check use the same calculation.
+- Verification: `dotnet build Assembly-CSharp.csproj --no-restore -m:1` succeeded with 5 warnings and 0 errors; `git diff --check` passed. Unity EditMode/PlayMode tests were not run.
+- Remaining issues: Verify upgrade previews, insufficient-balance handling, and bulk upgrades in Unity Play Mode.
 

@@ -48,7 +48,8 @@ namespace IdleDefenseSurvival
         public const float DROP_CHANCE_GEM = 0.0047f; // 0.47% drop chance
         public const float DROP_CHANCE_MEAT = 0.01f;
 
-        // Upgrade cost equipment
+        // Equipment upgrades charge this fraction of the equivalent crafting cost per item level.
+        public const float EQUIPMENT_UPGRADE_CRAFT_COST_RATIO = 0.05f;
         public const int BASE_CRAFT_EQUIPMENT_GOLD_COST = 52500;
         public const int BASE_CRAFT_EQUIPMENT_MEAT_COST = 500;
         public const int BASE_CRAFT_EQUIPMENT_GEM_COST = 23;
@@ -58,9 +59,6 @@ namespace IdleDefenseSurvival
         public const int BASE_CRAFT_PET_GOLD_COST = 25200;
         public const int BASE_CRAFT_PET_MEAT_COST = 300;
         public const int BASE_CRAFT_PET_GEM_COST = 2;
-        public const int BASE_UPGRADE_GOLD_COST = 130000;
-        public const int BASE_UPGRADE_MEAT_COST = 10250;
-
     }
 
 }

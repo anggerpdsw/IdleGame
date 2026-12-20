@@ -26,6 +26,10 @@
 
 **UI:** `Scripts/Mission/MissionUI.cs`, `MissionSlot.cs`
 
+**Fresh save:** `SaveManager` must assign and apply the initial `SaveData` before
+raising `OnSaveLoaded`. `MissionService` then generates the default unlocked
+slot (slot index 0). An empty `Slot 1` row is not a valid fresh-account state.
+
 ---
 
 ## 2. Mission Event Types
@@ -309,6 +313,10 @@ void CheckCooldowns()
 
 ## 11. Persistence
 
+The missing-save path uses the same apply-and-notify lifecycle as a loaded save.
+`LastLoadedSaveData` must be available to `OnSaveLoaded` subscribers so the
+service can create and persist the initial mission alongside other domain data.
+
 **Saved per mission:**
 
 ```csharp
@@ -359,6 +367,7 @@ public class MissionInstance
 [ ] Icon displays correctly per event type
 [ ] Countdown timer updates every 1s
 [ ] UI pool grows/shrinks correctly
+[ ] A fresh save generates an active mission in the default slot
 ```
 
 ---

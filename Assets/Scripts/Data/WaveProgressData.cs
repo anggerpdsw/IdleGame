@@ -14,6 +14,14 @@ namespace IdleDefenseSurvival.Data
         /// </summary>
         public int CurrentTier = 1;
         public List<TierProgress> Tiers = new();
+
+        public static long CalculateAverageIncomePerWave(long runIncome, int wavesInRun)
+        {
+            if (runIncome < 0)
+                throw new ArgumentOutOfRangeException(nameof(runIncome));
+
+            return runIncome / Math.Max(1, wavesInRun);
+        }
     }
 
     /// <summary>
@@ -30,5 +38,7 @@ namespace IdleDefenseSurvival.Data
         public long HighestGoldEarned;
         public long HighestMeatEarned;
         public long HighestExpEarned;
+        public long HighestGoldEarnedPerWave;
+        public long HighestMeatEarnedPerWave;
     }
 }

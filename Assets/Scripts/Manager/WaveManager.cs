@@ -316,7 +316,9 @@ namespace IdleDefenseSurvival.Manager
             // Drop Bag: stop collecting after game end (Victory/Defeat).
             // Snapshot stays visible — cleared only on the next run start.
             if (DropBagManager.Instance != null) DropBagManager.Instance.IsRunActive = false;
-            SaveManager.Instance.RecordHighestGoldMeatExp(CurrentTier, _waveGoldEarned, _waveMeatEarned, _waveExpEarned);
+            int wavesInRun = Math.Max(1, Math.Min(CurrentWave, _maxWave));
+            SaveManager.Instance.RecordHighestGoldMeatExp(
+                CurrentTier, _waveGoldEarned, _waveMeatEarned, _waveExpEarned, wavesInRun);
             SceneLoader.Instance.ResetGlobalState();
         }
 

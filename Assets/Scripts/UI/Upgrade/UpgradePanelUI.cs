@@ -284,12 +284,13 @@ namespace IdleDefenseSurvival.UI.Upgrade
             {
                 bool canUpgrade = UpgradeManager.Instance.CanUpgradeMultiple(_mainItem, _materialItems, out string reason);
                 int resultLevel = Mathf.Min(_mainItem.Level + _materialItems.Count, _mainItem.MaxLevel);
-                long meatCost = UpgradeManager.Instance.ComputeMeatCost(_mainItem) * _materialItems.Count;
-                long goldCost = UpgradeManager.Instance.ComputeGoldCost(_mainItem) * _materialItems.Count;
+                int upgradeCount = Mathf.Min(_materialItems.Count, _mainItem.MaxLevel - _mainItem.Level);
+                long meatCost = UpgradeManager.Instance.ComputeMeatCost(_mainItem, upgradeCount);
+                long goldCost = UpgradeManager.Instance.ComputeGoldCost(_mainItem, upgradeCount);
 
                 bool hasMeat = EconomyManager.Instance.HasEnoughCurrency(CurrencyType.Meat, meatCost);
                 bool hasGold = EconomyManager.Instance.HasEnoughCurrency(CurrencyType.Gold, goldCost);
-                _upgradeButton.interactable = canUpgrade && (hasMeat || hasGold);
+                _upgradeButton.interactable = canUpgrade && hasMeat && hasGold;
 
                 if (_meatCostText != null) _meatCostText.text = meatCost.ToString("N0");
                 if (_goldCostText != null) _goldCostText.text = goldCost.ToString("N0");

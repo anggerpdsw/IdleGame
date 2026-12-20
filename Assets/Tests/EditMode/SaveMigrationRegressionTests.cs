@@ -1,4 +1,6 @@
 #if UNITY_EDITOR && UNITY_INCLUDE_TESTS
+using System;
+using System.Reflection;
 using IdleDefenseSurvival.Equipment;
 using IdleDefenseSurvival.Data;
 using IdleDefenseSurvival.Inventory;
@@ -6,11 +8,40 @@ using IdleDefenseSurvival.Manager;
 using IdleDefenseSurvival.Save;
 using Newtonsoft.Json;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace IdleDefenseSurvival.Tests
 {
     public sealed class SaveMigrationRegressionTests
     {
+        [Test]
+        public void SaveLoadedNotification_ExposesDataToSubscribers()
+        {
+            var gameObject = new GameObject(nameof(SaveManager));
+            var saveManager = gameObject.AddComponent<SaveManager>();
+            var saveData = new SaveData();
+            SaveData observedData = null;
+            Action onSaveLoaded = () => observedData = saveManager.LastLoadedSaveData;
+            SaveManager.OnSaveLoaded += onSaveLoaded;
+
+            try
+            {
+                var notifyMethod = typeof(SaveManager).GetMethod(
+                    "NotifySaveLoaded",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(notifyMethod);
+
+                notifyMethod.Invoke(saveManager, new object[] { saveData });
+
+                Assert.AreSame(saveData, observedData);
+            }
+            finally
+            {
+                SaveManager.OnSaveLoaded -= onSaveLoaded;
+                UnityEngine.Object.DestroyImmediate(gameObject);
+            }
+        }
+
         [TestCase(1, true)]
         [TestCase(9, true)]
         [TestCase(0, false)]

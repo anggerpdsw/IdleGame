@@ -192,6 +192,12 @@ When adding an additive field, provide a safe default in its save DTO. For incom
 schema changes, update the version bounds and define a lossless conversion or continue
 to block the affected save; never silently discard player data.
 
+`TierProgress.HighestGoldEarned` and `HighestMeatEarned` remain cumulative run totals. The
+additive `HighestGoldEarnedPerWave` and `HighestMeatEarnedPerWave` fields store the best
+run-average income for Laboratory pricing. Old saves default these new fields to zero, and
+the getters derive a fallback from the saved run total and highest wave. `RecordHighestGoldMeatExp`
+persists a new high-water record immediately so the Laboratory estimate survives relog.
+
 ---
 
 ## 6. New Save Initialization

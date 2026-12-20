@@ -107,7 +107,6 @@ namespace IdleDefenseSurvival.Laboratory
             long rewardPerWave,
             double waveCycleSeconds,
             double targetHours,
-            double gameSpeed,
             long dailyReward)
         {
             if (rewardPerWave < 0)
@@ -118,10 +117,8 @@ namespace IdleDefenseSurvival.Laboratory
                 throw new ArgumentOutOfRangeException(nameof(waveCycleSeconds));
             if (targetHours <= 0 || double.IsNaN(targetHours) || double.IsInfinity(targetHours))
                 throw new ArgumentOutOfRangeException(nameof(targetHours));
-            if (gameSpeed <= 0 || double.IsNaN(gameSpeed) || double.IsInfinity(gameSpeed))
-                throw new ArgumentOutOfRangeException(nameof(gameSpeed));
 
-            double estimatedWaves = Math.Ceiling(targetHours * 3600d * gameSpeed / waveCycleSeconds);
+            double estimatedWaves = Math.Ceiling(targetHours * 3600d / waveCycleSeconds);
             double waveIncome = rewardPerWave * estimatedWaves;
             double dailyIncome = dailyReward * targetHours / 24d;
             double estimate = Math.Max(waveIncome, dailyIncome);

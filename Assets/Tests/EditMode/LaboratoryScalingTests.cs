@@ -30,20 +30,24 @@ namespace IdleDefenseSurvival.Tests
             Assert.That(recipe.GetDurationSeconds(2), Is.GreaterThan(recipe.GetDurationSeconds(1)));
         }
 
-        [TestCase(1d, 10800L)]
-        [TestCase(2d, 21600L)]
-        public void IncomeBasedUpgradeCost_UsesWaveIncomeAndConfiguredGameSpeed(
-            double gameSpeed,
-            long expectedCost)
+        [Test]
+        public void IncomeBasedUpgradeCost_UsesNormalSpeedWaveIncome()
         {
             long cost = LaboratoryCostCalculator.EstimateIncomeCost(
                 rewardPerWave: 20,
                 waveCycleSeconds: 40,
-                targetHours: 6,
-                gameSpeed: gameSpeed,
+                targetHours: 2.51,
                 dailyReward: 0);
 
-            Assert.That(cost, Is.EqualTo(expectedCost));
+            Assert.That(cost, Is.EqualTo(4520));
+        }
+
+        [Test]
+        public void RunIncomeEstimate_DividesCumulativeEarningsAcrossRunWaves()
+        {
+            Assert.That(
+                WaveProgressData.CalculateAverageIncomePerWave(4814, 8),
+                Is.EqualTo(601));
         }
 
         [Test]
@@ -52,11 +56,10 @@ namespace IdleDefenseSurvival.Tests
             long cost = LaboratoryCostCalculator.EstimateIncomeCost(
                 rewardPerWave: 0,
                 waveCycleSeconds: 40,
-                targetHours: 6,
-                gameSpeed: 1,
+                targetHours: 2.51,
                 dailyReward: 10000);
 
-            Assert.That(cost, Is.EqualTo(2500));
+            Assert.That(cost, Is.EqualTo(1046));
         }
 
         [Test]

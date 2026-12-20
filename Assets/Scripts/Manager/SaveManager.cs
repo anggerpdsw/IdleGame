@@ -325,31 +325,10 @@ namespace IdleDefenseSurvival.Manager
             _saveWritesBlockedReason = "Save loading has not completed.";
             try
             {
+                SaveData saveData;
                 if (!File.Exists(SaveFile))
                 {
                     Debug.Log("[SaveManager] No save file found. Creating initial save with current game state.");
-                    var initialData = new SaveData
-                    {
-                        currency = GatherCurrency()
-                    };
-                    _saveWritesBlocked = false;
-                    _saveWritesBlockedReason = null;
-                    PersistDurably(initialData);
-                    Debug.Log("[SaveManager] Initial save created.");
-                    NotifySaveLoaded();
-                    AccountManager.Instance?.NotifyDataLoaded();
-                    return;
-                }
-
-                var saveData = LoadFromDisk();
-                if (saveData == null)
-                {
-                    // Broken or empty file: keep it for manual recovery, then start fresh.
-                    if (new FileInfo(SaveFile).Length == 0)
-                        File.Delete(SaveFile);
-                    else
-                        File.Move(SaveFile, SaveFile + ".corrupt");
-                    Debug.LogWarning("[SaveManager] Save file corrupted or empty - start with fresh save.");
                     saveData = new SaveData
                     {
                         currency = GatherCurrency()
@@ -358,6 +337,27 @@ namespace IdleDefenseSurvival.Manager
                     _saveWritesBlockedReason = null;
                     PersistDurably(saveData);
                     Debug.Log("[SaveManager] Initial save created.");
+                }
+                else
+                {
+                    saveData = LoadFromDisk();
+                    if (saveData == null)
+                    {
+                        // Broken or empty file: keep it for manual recovery, then start fresh.
+                        if (new FileInfo(SaveFile).Length == 0)
+                            File.Delete(SaveFile);
+                        else
+                            File.Move(SaveFile, SaveFile + ".corrupt");
+                        Debug.LogWarning("[SaveManager] Save file corrupted or empty - start with fresh save.");
+                        saveData = new SaveData
+                        {
+                            currency = GatherCurrency()
+                        };
+                        _saveWritesBlocked = false;
+                        _saveWritesBlockedReason = null;
+                        PersistDurably(saveData);
+                        Debug.Log("[SaveManager] Initial save created.");
+                    }
                 }
 
                 // A legacy currency dictionary has no proven conversion to the current
@@ -379,8 +379,7 @@ namespace IdleDefenseSurvival.Manager
                     PersistDurably(saveData);
 
                 ApplyAllData(saveData);
-                _lastLoadedSaveData = saveData;
-                NotifySaveLoaded();
+                NotifySaveLoaded(saveData);
             }
             catch (SaveLoadBlockedException e)
             {
@@ -406,8 +405,9 @@ namespace IdleDefenseSurvival.Manager
         private SaveData _lastLoadedSaveData;
         public SaveData LastLoadedSaveData => _lastLoadedSaveData;
 
-        private void NotifySaveLoaded()
+        private void NotifySaveLoaded(SaveData saveData)
         {
+            _lastLoadedSaveData = saveData;
             IsSaveLoaded = true;
             OnSaveLoaded?.Invoke();
         }
@@ -590,12 +590,41 @@ namespace IdleDefenseSurvival.Manager
 
         public void AddKills(int tier, int amount) => GetTier(tier).TotalKills += amount;
 
-        public void RecordHighestGoldMeatExp(int tier, long gold, long meat, long exp)
+        public void RecordHighestGoldMeatExp(int tier, long gold, long meat, long exp, int wavesInRun)
         {
             TierProgress data = GetTier(tier);
-            if (gold > data.HighestGoldEarned) data.HighestGoldEarned = gold;
-            if (meat > data.HighestMeatEarned) data.HighestMeatEarned = meat;
-            if (exp > data.HighestExpEarned) data.HighestExpEarned = exp;
+            long goldPerWave = WaveProgressData.CalculateAverageIncomePerWave(gold, wavesInRun);
+            long meatPerWave = WaveProgressData.CalculateAverageIncomePerWave(meat, wavesInRun);
+            bool changed = false;
+
+            if (gold > data.HighestGoldEarned)
+            {
+                data.HighestGoldEarned = gold;
+                changed = true;
+            }
+            if (meat > data.HighestMeatEarned)
+            {
+                data.HighestMeatEarned = meat;
+                changed = true;
+            }
+            if (exp > data.HighestExpEarned)
+            {
+                data.HighestExpEarned = exp;
+                changed = true;
+            }
+            if (goldPerWave > data.HighestGoldEarnedPerWave)
+            {
+                data.HighestGoldEarnedPerWave = goldPerWave;
+                changed = true;
+            }
+            if (meatPerWave > data.HighestMeatEarnedPerWave)
+            {
+                data.HighestMeatEarnedPerWave = meatPerWave;
+                changed = true;
+            }
+
+            if (changed)
+                SaveAll();
         }
 
         public long GetHighestGoldEarned()
@@ -614,6 +643,40 @@ namespace IdleDefenseSurvival.Manager
             foreach (var tier in _currentWaveProgress.Tiers)
             {
                 if (tier.HighestMeatEarned > best) best = tier.HighestMeatEarned;
+            }
+            return best;
+        }
+
+        public long GetHighestGoldEarnedPerWave()
+        {
+            long best = 0L;
+            foreach (TierProgress tier in _currentWaveProgress.Tiers)
+            {
+                long estimate = tier.HighestGoldEarnedPerWave;
+                if (tier.HighestGoldEarned > 0)
+                {
+                    long legacyEstimate = WaveProgressData.CalculateAverageIncomePerWave(
+                        tier.HighestGoldEarned, tier.HighestWave);
+                    estimate = Math.Max(estimate, legacyEstimate);
+                }
+                if (estimate > best) best = estimate;
+            }
+            return best;
+        }
+
+        public long GetHighestMeatEarnedPerWave()
+        {
+            long best = 0L;
+            foreach (TierProgress tier in _currentWaveProgress.Tiers)
+            {
+                long estimate = tier.HighestMeatEarnedPerWave;
+                if (tier.HighestMeatEarned > 0)
+                {
+                    long legacyEstimate = WaveProgressData.CalculateAverageIncomePerWave(
+                        tier.HighestMeatEarned, tier.HighestWave);
+                    estimate = Math.Max(estimate, legacyEstimate);
+                }
+                if (estimate > best) best = estimate;
             }
             return best;
         }

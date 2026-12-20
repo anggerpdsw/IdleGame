@@ -8,6 +8,7 @@ using IdleDefenseSurvival.Core;
 using System.Collections.Generic;
 using IdleDefenseSurvival.Stats;
 using IdleDefenseSurvival.Economy;
+using IdleDefenseSurvival.Crafting;
 
 namespace IdleDefenseSurvival.Upgrade
 {
@@ -87,10 +88,11 @@ namespace IdleDefenseSurvival.Upgrade
              * 0. Deduct upgrade cost (Meat preferred, Gold fallback)
              * -------------------------------------------------------------
              */
-            if (!TrySpendUpgradeCost(main, out long cost, out CurrencyType currency))
+            if (!TrySpendUpgradeCost(main, 1, out long goldCost, out long meatCost))
             {
-                Debug.LogWarning($"[UpgradeManager] Insufficient currency: need {cost}");
-                OnUpgradeFailed?.Invoke(main, material, $"Insufficient {currency}");
+                Debug.LogWarning(
+                    $"[UpgradeManager] Insufficient currency: need {goldCost} Gold and {meatCost} Meat.");
+                OnUpgradeFailed?.Invoke(main, material, "Insufficient Gold or Meat");
                 return false;
             }
 
@@ -306,17 +308,14 @@ namespace IdleDefenseSurvival.Upgrade
              * 0. Deduct total upgrade cost (Meat preferred, Gold fallback)
              * -------------------------------------------------------------
              */
-            long meatTotal = ComputeMeatCost(main) * materials.Count;
-            long goldTotal = ComputeGoldCost(main) * materials.Count;
-
-            if (!EconomyManager.Instance.HasEnoughCurrency(CurrencyType.Meat, meatTotal) || 
-                !EconomyManager.Instance.HasEnoughCurrency(CurrencyType.Gold, goldTotal))
+            int upgradeCount = Mathf.Min(materials.Count, main.MaxLevel - main.Level);
+            if (!TrySpendUpgradeCost(main, upgradeCount, out long goldTotal, out long meatTotal))
+            {
+                Debug.LogWarning(
+                    $"[UpgradeManager] Insufficient currency: need {goldTotal} Gold and {meatTotal} Meat.");
+                OnUpgradeFailed?.Invoke(main, null, "Insufficient Gold or Meat");
                 return false;
-
-            EconomyManager.Instance.TrySpendCurrency(CurrencyType.Meat, meatTotal,
-                $"UpgradeMultiple {main.ItemId} Lv.{oldLevel} +{materials.Count}");
-            EconomyManager.Instance.TrySpendCurrency(CurrencyType.Gold, goldTotal,
-                $"UpgradeMultiple {main.ItemId} Lv.{oldLevel} +{materials.Count}");
+            }
 
             // Copy list to avoid modification during enumeration (OnInventoryChanged may alter original list)
             var materialCopy = new List<InventoryItem>(materials);
@@ -388,45 +387,80 @@ namespace IdleDefenseSurvival.Upgrade
         /// <summary>
         /// Compute gold cost for upgrading one level.
         /// </summary>
-        public long ComputeGoldCost(InventoryItem item)
+        public long ComputeGoldCost(InventoryItem item, int upgradeCount = 1)
         {
-            int rarityMultiplier = (int)item.GetRarity() + 1;
-            return GameConstants.BASE_UPGRADE_GOLD_COST * item.Level * rarityMultiplier;
+            return ComputeUpgradeCurrencyCost(item, upgradeCount, GameConstants.BASE_CRAFT_EQUIPMENT_GOLD_COST);
         }
 
         /// <summary>
         /// Compute meat cost for upgrading one level.
-        /// Same formula as gold, uses BASE_UPGRADE_MEAT_COST.
+        /// Uses the corresponding rarity-adjusted crafting Meat cost.
         /// </summary>
-        public long ComputeMeatCost(InventoryItem item)
+        public long ComputeMeatCost(InventoryItem item, int upgradeCount = 1)
         {
-            int rarityMultiplier = (int)item.GetRarity() + 1;
-            return GameConstants.BASE_UPGRADE_MEAT_COST * item.Level * rarityMultiplier;
+            return ComputeUpgradeCurrencyCost(item, upgradeCount, GameConstants.BASE_CRAFT_EQUIPMENT_MEAT_COST);
+        }
+
+        public static long CalculateUpgradeCostFromCraftCost(
+            long craftingCost,
+            int currentLevel,
+            int upgradeCount)
+        {
+            if (craftingCost <= 0 || currentLevel < 1 || upgradeCount < 1)
+                return 0;
+
+            long totalCost = 0;
+            for (int i = 0; i < upgradeCount; i++)
+            {
+                double levelRatio =
+                    GameConstants.EQUIPMENT_UPGRADE_CRAFT_COST_RATIO * (currentLevel + i);
+                totalCost += (long)Math.Round(
+                    craftingCost * levelRatio,
+                    MidpointRounding.AwayFromZero);
+            }
+
+            return totalCost;
+        }
+
+        private static long ComputeUpgradeCurrencyCost(
+            InventoryItem item,
+            int upgradeCount,
+            long baseCraftingCost)
+        {
+            if (item == null || upgradeCount < 1 || baseCraftingCost <= 0)
+                return 0;
+
+            int availableLevels = Mathf.Max(0, item.MaxLevel - item.Level);
+            int appliedLevels = Mathf.Min(upgradeCount, availableLevels);
+            if (appliedLevels == 0) return 0;
+
+            float rarityMultiplier =
+                CraftingConfig.Load().GetRarityMultiplier((int)item.GetRarity());
+            long craftingCost = (long)(baseCraftingCost * rarityMultiplier);
+            return CalculateUpgradeCostFromCraftCost(craftingCost, item.Level, appliedLevels);
         }
 
         /// <summary>
-        /// Try spend upgrade cost - prefer Meat if affordable, fallback to Gold.
+        /// Spend the Gold and Meat cost for the requested number of level upgrades.
         /// </summary>
-        private bool TrySpendUpgradeCost(InventoryItem item, out long cost, out CurrencyType currency)
+        private bool TrySpendUpgradeCost(
+            InventoryItem item,
+            int upgradeCount,
+            out long goldCost,
+            out long meatCost)
         {
-            cost = ComputeMeatCost(item);
-            if (EconomyManager.Instance.TrySpendCurrency(CurrencyType.Meat, cost,
-                $"Upgrade {item.ItemId} Lv.{item.Level}->{item.Level+1}"))
-            {
-                currency = CurrencyType.Meat;
-                return true;
-            }
+            goldCost = ComputeGoldCost(item, upgradeCount);
+            meatCost = ComputeMeatCost(item, upgradeCount);
+            if (EconomyManager.Instance == null) return false;
 
-            cost = ComputeGoldCost(item);
-            if (EconomyManager.Instance.TrySpendCurrency(CurrencyType.Gold, cost,
-                $"Upgrade {item.ItemId} Lv.{item.Level}->{item.Level+1}"))
+            var costs = new Dictionary<CurrencyType, long>
             {
-                currency = CurrencyType.Gold;
-                return true;
-            }
-
-            currency = CurrencyType.Gold;
-            return false;
+                [CurrencyType.Gold] = goldCost,
+                [CurrencyType.Meat] = meatCost
+            };
+            return EconomyManager.Instance.TrySpendCurrencyBatch(
+                costs,
+                $"Upgrade {item.ItemId} from Lv.{item.Level} by {upgradeCount}");
         }
         #endregion
 

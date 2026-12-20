@@ -38,13 +38,13 @@ For target level `n`, scaling is:
   `requiredFromLevel`; a material is not required or displayed before that target level.
 
 The shared `targetUpgradeIncomeHours` setting in `dataLaboratoryRecipes.json` is currently 2.51.
-The income estimate uses the greater of (a) the highest recorded same-currency reward for a wave
-multiplied by the number of wave cycles expected in that many real-time hours at the selected game
-speed, and (b) the matching daily reward prorated by `targetUpgradeIncomeHours / 24`. Wave duration
-comes from the active `WaveManager`; if none exists, the estimate uses `dataWave.json`. The saved
-per-wave value is a best-wave high-water mark, not a measured average, so this is a progression-aware
-estimate rather than a guaranteed 2.51-hour earnings forecast. Existing per-level recipe growth
-remains a minimum cost when it exceeds this estimate.
+The income estimate uses the greater of (a) the highest saved average same-currency income per wave
+multiplied by the number of wave cycles expected in that many real-time hours at normal 1x game
+speed, and (b) the matching daily reward prorated by `targetUpgradeIncomeHours / 24`. A run's total
+income is divided by the number of waves in that run; the game-speed button does not change the
+price. Wave duration comes from the active `WaveManager`; if none exists, the estimate uses
+`dataWave.json`. The run average is a progression-aware estimate, not a guaranteed 2.51-hour earnings
+forecast. Existing per-level recipe growth remains a minimum cost when it exceeds this estimate.
 
 `LaboratoryManager.TryGetUpgradeCosts` is the authoritative price calculation used by the preview,
 affordability validation, and atomic research transaction. Invalid or missing wave timing prevents
